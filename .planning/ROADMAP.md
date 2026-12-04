@@ -6,7 +6,7 @@ Recover, secure, and modernize the 3-tier Supply Chain E-Commerce platform acros
 
 ## Phases
 
-- [ ] **Phase 1: Repo Hygiene, Python Environment & DB Layer** - Organize root layout, `.gitignore`, `.venv`, clean `requirements.txt`, `config.py`, `db.py` (`mongomock-motor` + `MONGO_URL`), and `seed.py`.
+- [x] **Phase 1: Repo Hygiene, Python Environment & DB Layer** - Organize root layout, `.gitignore`, `.venv`, clean `requirements.txt`, `config.py`, `db.py` (`mongomock-motor` + `MONGO_URL`), and `seed.py`.
 - [ ] **Phase 2: Post-Quantum Cryptography & JWT Auth** - Implement `ML-KEM-768` + `AES-256-GCM` envelope encryption, `ML-DSA-65` JWT & receipt signing, and role/ownership guards.
 - [ ] **Phase 3: Backend Logic Fixes, Dual Checkout & API Tests** - Fix `matched_count`, atomic retailer purchase, server-side checkout pricing/splitting, idempotent fulfillment, and pass `pytest`.
 - [ ] **Phase 4: Vite Migration & Modern UI Redesign** - Configure Vite + Tailwind v3, strip telemetry, wire JWT Axios client, and rebuild Auth + all 3 role dashboards.
@@ -69,8 +69,8 @@ Recover, secure, and modernize the 3-tier Supply Chain E-Commerce platform acros
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Repo Hygiene, Python Environment & DB Layer | 0/1 | In progress | - |
-| 2. Post-Quantum Cryptography & JWT Auth | 0/1 | Not started | - |
+| 1. Repo Hygiene, Python Environment & DB Layer | 1/1 | Complete | 2026-12-04 |
+| 2. Post-Quantum Cryptography & JWT Auth | 0/1 | In progress | - |
 | 3. Backend Logic Fixes, Dual Checkout & API Tests | 0/1 | Not started | - |
 | 4. Vite Migration & Modern UI Redesign | 0/1 | Not started | - |
 | 5. E2E Verification, Documentation & GitHub Push | 0/1 | Not started | - |
