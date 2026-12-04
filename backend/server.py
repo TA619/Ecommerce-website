@@ -1,687 +1,853 @@
-from fastapi import FastAPI, APIRouter, HTTPException, status, Request
-from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-import os
-import logging
-from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List, Optional, Dict
-import uuid
+"""FastAPI application for the Supply Chain E-Commerce Platform."""
+
+from collections import defaultdict
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-import bcrypt
+import json
+import logging
+import re
+from typing import Any, Dict, List, Optional
+
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, status
+from starlette.middleware.cors import CORSMiddleware
 import stripe
 
-ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+from auth import get_current_user, hash_password, require_role, verify_password
+from config import settings
+from db import close_db, get_db, ping_db
+from models import (
+    AuthTokenResponse,
+    CreateCheckoutRequest,
+    MockCheckoutRequest,
+    Order,
+    PaymentTransaction,
+    RetailerInventory,
+    RetailerInventoryUpdate,
+    RetailerPurchaseRequest,
+    UpdateOrderStatus,
+    UserLogin,
+    UserPublic,
+    UserRegister,
+    WholesalerProduct,
+    WholesalerProductCreate,
+)
+from pqc_crypto import (
+    create_pqc_jwt,
+    decrypt_envelope,
+    encrypt_envelope,
+    get_pqc_metadata,
+    sign_receipt,
+    verify_receipt,
+)
+from seed import seed_demo_data
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client['supply_chain_db']
-
-# Create the main app
-app = FastAPI()
-api_router = APIRouter(prefix="/api")
-
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
 logger = logging.getLogger(__name__)
 
-# ============ Models ============
 
-class UserRegister(BaseModel):
-    email: str
-    password: str
-    name: str
-    role: str  # 'wholesaler', 'retailer', 'customer'
-    city: str
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    db = get_db()
+    if settings.is_memory_db and settings.seed_on_memory_start:
+        seed_result = await seed_demo_data(db)
+        logger.info("Memory DB startup seed: %s", seed_result)
+    yield
+    close_db()
 
-class UserLogin(BaseModel):
-    email: str
-    password: str
 
-class User(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    email: str
-    name: str
-    role: str
-    city: str
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+app = FastAPI(
+    title="Supply Chain E-Commerce API",
+    version="2.0.0",
+    lifespan=lifespan,
+)
+api_router = APIRouter(prefix="/api")
 
-class WholesalerProduct(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    wholesaler_id: str
-    wholesaler_name: str
-    name: str
-    description: str
-    category: str
-    price: float
-    stock: int
-    image_url: str
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class WholesalerProductCreate(BaseModel):
-    name: str
-    description: str
-    category: str
-    price: float
-    stock: int
-    image_url: str
+def _parse_dt(doc: Dict[str, Any]) -> Dict[str, Any]:
+    if isinstance(doc.get("created_at"), str):
+        doc["created_at"] = datetime.fromisoformat(doc["created_at"])
+    return doc
 
-class RetailerInventory(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    retailer_id: str
-    retailer_name: str
-    retailer_city: str
-    wholesaler_product_id: str
-    product_name: str
-    product_description: str
-    product_category: str
-    product_image_url: str
-    wholesale_price: float
-    customer_price: float
-    stock: int
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class RetailerInventoryCreate(BaseModel):
-    wholesaler_product_id: str
-    quantity: int
-    customer_price: float
+def _build_order_security_fields(order_payload: Dict[str, Any]) -> tuple[str, Dict[str, Any]]:
+    receipt_core = {
+        "order_id": order_payload["id"],
+        "buyer_id": order_payload["buyer_id"],
+        "seller_id": order_payload["seller_id"],
+        "total_amount": order_payload["total_amount"],
+        "items": order_payload["items"],
+    }
+    signature = sign_receipt(receipt_core)
+    envelope = encrypt_envelope(
+        {
+            "order_id": order_payload["id"],
+            "buyer_name": order_payload["buyer_name"],
+            "seller_name": order_payload["seller_name"],
+            "total_amount": order_payload["total_amount"],
+            "payment_method": order_payload["payment_method"],
+            "items": order_payload["items"],
+        }
+    )
+    return signature, envelope
 
-class Order(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    order_type: str  # 'retailer_purchase' or 'customer_purchase'
-    buyer_id: str
-    buyer_name: str
-    seller_id: str
-    seller_name: str
-    items: List[dict]
-    total_amount: float
-    status: str  # 'pending', 'confirmed', 'shipped', 'delivered', 'cancelled'
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class OrderCreate(BaseModel):
-    items: List[dict]  # [{product_id, product_name, quantity, price}]
+async def _validate_and_price_cart(db: Any, cart_items: List[Any]) -> tuple[List[Dict[str, Any]], float]:
+    """Validate stock and resolve authoritative prices from retailer_inventory."""
+    resolved_items: List[Dict[str, Any]] = []
+    total_amount = 0.0
 
-class UpdateOrderStatus(BaseModel):
-    status: str
+    for raw_item in cart_items:
+        inv = await db.retailer_inventory.find_one({"id": raw_item.product_id}, {"_id": 0})
+        if not inv:
+            raise HTTPException(status_code=404, detail=f"Product {raw_item.product_id} not found")
+        if inv["stock"] < raw_item.quantity:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Insufficient stock for {inv['product_name']}. Available: {inv['stock']}",
+            )
+        line_price = float(inv["customer_price"])
+        total_amount += line_price * raw_item.quantity
+        resolved_items.append(
+            {
+                "product_id": inv["id"],
+                "product_name": inv["product_name"],
+                "quantity": raw_item.quantity,
+                "price": line_price,
+                "retailer_id": inv["retailer_id"],
+                "retailer_name": inv["retailer_name"],
+            }
+        )
 
-class PaymentTransaction(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    session_id: str
-    customer_id: str
-    customer_name: str
-    order_items: List[dict]
-    amount: float
-    currency: str
-    payment_status: str  # 'initiated', 'paid', 'failed', 'expired'
-    metadata: Dict[str, str]
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    return resolved_items, round(total_amount, 2)
 
-class CreateCheckoutRequest(BaseModel):
-    cart_items: List[dict]
-    origin_url: str
 
-# ============ Helper Functions ============
+async def _fulfill_customer_orders(
+    db: Any,
+    customer: Dict[str, Any],
+    resolved_items: List[Dict[str, Any]],
+    payment_method: str,
+    shipping_note: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Atomically decrement inventory and split multi-retailer carts into per-retailer orders."""
+    decremented: List[tuple[str, int]] = []
+    try:
+        for item in resolved_items:
+            res = await db.retailer_inventory.update_one(
+                {"id": item["product_id"], "stock": {"$gte": item["quantity"]}},
+                {"$inc": {"stock": -item["quantity"]}},
+            )
+            if res.matched_count == 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Insufficient stock for {item['product_name']}",
+                )
+            decremented.append((item["product_id"], item["quantity"]))
+    except Exception:
+        for prod_id, qty in decremented:
+            await db.retailer_inventory.update_one({"id": prod_id}, {"$inc": {"stock": qty}})
+        raise
 
-def hash_password(password: str) -> str:
-    return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+    grouped: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for item in resolved_items:
+        grouped[item["retailer_id"]].append(item)
 
-def verify_password(password: str, hashed: str) -> bool:
-    return bcrypt.checkpw(password.encode('utf-8'), hashed.encode('utf-8'))
+    created_orders: List[Dict[str, Any]] = []
+    for retailer_id, items in grouped.items():
+        retailer = await db.users.find_one({"id": retailer_id}, {"_id": 0})
+        seller_name = retailer["name"] if retailer else items[0].get("retailer_name", "Unknown")
+        order_total = round(sum(i["price"] * i["quantity"] for i in items), 2)
+
+        order_obj = Order(
+            order_type="customer_purchase",
+            buyer_id=customer["id"],
+            buyer_name=customer["name"],
+            seller_id=retailer_id,
+            seller_name=seller_name,
+            items=items,
+            total_amount=order_total,
+            status="confirmed",
+            payment_method=payment_method,
+        )
+        order_doc = order_obj.model_dump()
+        order_doc["created_at"] = order_doc["created_at"].isoformat()
+        sig, env = _build_order_security_fields(
+            {**order_doc, "shipping_note": shipping_note or ""}
+        )
+        order_doc["pqc_receipt_signature"] = sig
+        order_doc["pqc_encrypted_envelope"] = env
+
+        await db.orders.insert_one(dict(order_doc))
+        created_orders.append(_parse_dt(dict(order_doc)))
+
+    return created_orders
+
+
+async def _fulfill_stripe_session(db: Any, session_id: str) -> Dict[str, Any]:
+    """Idempotently mark a Stripe PaymentTransaction paid and create its orders once."""
+    claim = await db.payment_transactions.update_one(
+        {"session_id": session_id, "fulfilled": False},
+        {"$set": {"fulfilled": True, "payment_status": "paid"}},
+    )
+    payment_tx = await db.payment_transactions.find_one({"session_id": session_id}, {"_id": 0})
+    if not payment_tx:
+        raise HTTPException(status_code=404, detail="Payment transaction not found")
+
+    if claim.modified_count == 1:
+        customer = await db.users.find_one({"id": payment_tx["customer_id"]}, {"_id": 0})
+        if not customer:
+            customer = {"id": payment_tx["customer_id"], "name": payment_tx["customer_name"]}
+        orders = await _fulfill_customer_orders(
+            db,
+            customer,
+            payment_tx["order_items"],
+            payment_method="stripe",
+        )
+        order_ids = [o["id"] for o in orders]
+        await db.payment_transactions.update_one(
+            {"session_id": session_id},
+            {"$set": {"order_ids": order_ids}},
+        )
+        payment_tx["order_ids"] = order_ids
+
+    return payment_tx
+
+
+# ============ Health & Post-Quantum Security Routes ============
+
+
+@api_router.get("/health")
+async def health_check():
+    db_mode = await ping_db()
+    return {
+        "status": "ok",
+        "database": db_mode,
+        "pqc_enabled": True,
+        "payment_mode": settings.payment_mode,
+    }
+
+
+@api_router.get("/security/pqc-info")
+async def pqc_info():
+    return get_pqc_metadata()
+
+
+@api_router.post("/security/pqc-verify-order/{order_id}")
+async def verify_order_pqc(order_id: str, current_user: Dict[str, Any] = Depends(get_current_user)):
+    db = get_db()
+    order = await db.orders.find_one({"id": order_id}, {"_id": 0})
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    if current_user["id"] not in {order["buyer_id"], order["seller_id"]}:
+        raise HTTPException(status_code=403, detail="Not authorized to inspect this order")
+
+    receipt_core = {
+        "order_id": order["id"],
+        "buyer_id": order["buyer_id"],
+        "seller_id": order["seller_id"],
+        "total_amount": order["total_amount"],
+        "items": order["items"],
+    }
+    signature_valid = bool(
+        order.get("pqc_receipt_signature")
+        and verify_receipt(receipt_core, order["pqc_receipt_signature"])
+    )
+    decrypted_envelope = (
+        decrypt_envelope(order["pqc_encrypted_envelope"])
+        if order.get("pqc_encrypted_envelope")
+        else None
+    )
+
+    return {
+        "order_id": order["id"],
+        "signature_valid": signature_valid,
+        "signature_alg": "ML-DSA-65 (NIST FIPS 204)",
+        "kem_alg": "ML-KEM-768 + AES-256-GCM (NIST FIPS 203)",
+        "decrypted_envelope": decrypted_envelope,
+    }
+
 
 # ============ Auth Routes ============
 
-@api_router.post("/auth/register", response_model=User)
+
+@api_router.post("/auth/register", response_model=AuthTokenResponse)
 async def register(user_data: UserRegister):
-    # Check if user exists
-    existing_user = await db.users.find_one({"email": user_data.email}, {"_id": 0})
+    db = get_db()
+    email = user_data.email.strip().lower()
+    existing_user = await db.users.find_one({"email": email}, {"_id": 0})
     if existing_user:
         raise HTTPException(status_code=400, detail="Email already registered")
-    
-    # Create user
-    user_obj = User(
-        email=user_data.email,
-        name=user_data.name,
-        role=user_data.role,
-        city=user_data.city
-    )
-    
-    doc = user_obj.model_dump()
-    doc['created_at'] = doc['created_at'].isoformat()
-    doc['password'] = hash_password(user_data.password)
-    
-    await db.users.insert_one(doc)
-    return user_obj
 
-@api_router.post("/auth/login")
+    user_obj = UserPublic(
+        email=email,
+        name=user_data.name.strip(),
+        role=user_data.role,
+        city=user_data.city.strip(),
+    )
+    doc = user_obj.model_dump()
+    doc["created_at"] = doc["created_at"].isoformat()
+    doc["password"] = hash_password(user_data.password)
+
+    await db.users.insert_one(dict(doc))
+    token = create_pqc_jwt(doc)
+    return AuthTokenResponse(access_token=token, algorithm="ML-DSA-65", user=user_obj)
+
+
+@api_router.post("/auth/login", response_model=AuthTokenResponse)
 async def login(credentials: UserLogin):
-    user = await db.users.find_one({"email": credentials.email}, {"_id": 0})
-    
-    if not user or not verify_password(credentials.password, user['password']):
+    db = get_db()
+    email = credentials.email.strip().lower()
+    user = await db.users.find_one({"email": email}, {"_id": 0})
+
+    if not user or not verify_password(credentials.password, user["password"]):
         raise HTTPException(status_code=401, detail="Invalid credentials")
-    
-    # Remove password from response
-    user.pop('password', None)
-    if isinstance(user.get('created_at'), str):
-        user['created_at'] = datetime.fromisoformat(user['created_at'])
-    
-    return user
+
+    user.pop("password", None)
+    _parse_dt(user)
+    user_obj = UserPublic(**user)
+    token = create_pqc_jwt(user)
+    return AuthTokenResponse(access_token=token, algorithm="ML-DSA-65", user=user_obj)
+
+
+@api_router.get("/auth/me", response_model=UserPublic)
+async def get_me(current_user: Dict[str, Any] = Depends(get_current_user)):
+    _parse_dt(current_user)
+    return UserPublic(**current_user)
+
 
 # ============ Wholesaler Routes ============
 
+
 @api_router.post("/wholesaler/products", response_model=WholesalerProduct)
-async def create_wholesaler_product(product_data: WholesalerProductCreate, wholesaler_id: str):
-    # Get wholesaler info
-    wholesaler = await db.users.find_one({"id": wholesaler_id, "role": "wholesaler"}, {"_id": 0})
-    if not wholesaler:
-        raise HTTPException(status_code=404, detail="Wholesaler not found")
-    
+async def create_wholesaler_product(
+    product_data: WholesalerProductCreate,
+    current_user: Dict[str, Any] = Depends(require_role("wholesaler")),
+):
+    db = get_db()
     product_obj = WholesalerProduct(
-        wholesaler_id=wholesaler_id,
-        wholesaler_name=wholesaler['name'],
-        **product_data.model_dump()
+        wholesaler_id=current_user["id"],
+        wholesaler_name=current_user["name"],
+        **product_data.model_dump(),
     )
-    
     doc = product_obj.model_dump()
-    doc['created_at'] = doc['created_at'].isoformat()
-    
-    await db.wholesaler_products.insert_one(doc)
+    doc["created_at"] = doc["created_at"].isoformat()
+
+    await db.wholesaler_products.insert_one(dict(doc))
     return product_obj
 
+
 @api_router.get("/wholesaler/products", response_model=List[WholesalerProduct])
-async def get_wholesaler_products(wholesaler_id: Optional[str] = None):
-    query = {"wholesaler_id": wholesaler_id} if wholesaler_id else {}
+async def get_wholesaler_products(
+    wholesaler_id: Optional[str] = None,
+    current_user: Dict[str, Any] = Depends(require_role("wholesaler", "retailer")),
+):
+    db = get_db()
+    if current_user["role"] == "wholesaler" and wholesaler_id is None:
+        query: Dict[str, Any] = {"wholesaler_id": current_user["id"]}
+    elif wholesaler_id:
+        query = {"wholesaler_id": wholesaler_id}
+    else:
+        query = {}
+
     products = await db.wholesaler_products.find(query, {"_id": 0}).to_list(1000)
-    
-    for product in products:
-        if isinstance(product.get('created_at'), str):
-            product['created_at'] = datetime.fromisoformat(product['created_at'])
-    
-    return products
+    return [_parse_dt(p) for p in products]
+
 
 @api_router.put("/wholesaler/products/{product_id}")
-async def update_wholesaler_product(product_id: str, product_data: WholesalerProductCreate):
+async def update_wholesaler_product(
+    product_id: str,
+    product_data: WholesalerProductCreate,
+    current_user: Dict[str, Any] = Depends(require_role("wholesaler")),
+):
+    db = get_db()
     result = await db.wholesaler_products.update_one(
-        {"id": product_id},
-        {"$set": product_data.model_dump()}
+        {"id": product_id, "wholesaler_id": current_user["id"]},
+        {"$set": product_data.model_dump()},
     )
-    
-    if result.modified_count == 0:
+    if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Product not found")
-    
     return {"message": "Product updated successfully"}
 
+
 @api_router.delete("/wholesaler/products/{product_id}")
-async def delete_wholesaler_product(product_id: str):
-    result = await db.wholesaler_products.delete_one({"id": product_id})
-    
+async def delete_wholesaler_product(
+    product_id: str,
+    current_user: Dict[str, Any] = Depends(require_role("wholesaler")),
+):
+    db = get_db()
+    result = await db.wholesaler_products.delete_one(
+        {"id": product_id, "wholesaler_id": current_user["id"]}
+    )
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Product not found")
-    
     return {"message": "Product deleted successfully"}
 
-@api_router.get("/wholesaler/orders/{wholesaler_id}", response_model=List[Order])
-async def get_wholesaler_orders(wholesaler_id: str):
+
+@api_router.get("/wholesaler/orders", response_model=List[Order])
+async def get_wholesaler_orders(
+    current_user: Dict[str, Any] = Depends(require_role("wholesaler")),
+):
+    db = get_db()
     orders = await db.orders.find(
-        {"seller_id": wholesaler_id, "order_type": "retailer_purchase"},
-        {"_id": 0}
+        {"seller_id": current_user["id"], "order_type": "retailer_purchase"},
+        {"_id": 0},
     ).to_list(1000)
-    
-    for order in orders:
-        if isinstance(order.get('created_at'), str):
-            order['created_at'] = datetime.fromisoformat(order['created_at'])
-    
-    return orders
+    return [_parse_dt(o) for o in orders]
+
 
 # ============ Retailer Routes ============
 
-@api_router.post("/retailer/purchase")
-async def retailer_purchase_from_wholesaler(order_data: OrderCreate, retailer_id: str):
-    # Get retailer info
-    retailer = await db.users.find_one({"id": retailer_id, "role": "retailer"}, {"_id": 0})
-    if not retailer:
-        raise HTTPException(status_code=404, detail="Retailer not found")
-    
-    # Validate stock availability and reduce wholesaler stock
-    for item in order_data.items:
-        wholesaler_product = await db.wholesaler_products.find_one(
-            {"id": item['product_id']},
-            {"_id": 0}
-        )
-        
-        if not wholesaler_product:
-            raise HTTPException(status_code=404, detail=f"Product {item['product_name']} not found")
-        
-        if wholesaler_product['stock'] < item['quantity']:
-            raise HTTPException(
-                status_code=400, 
-                detail=f"Insufficient stock for {item['product_name']}. Available: {wholesaler_product['stock']}"
-            )
-        
-        # Reduce wholesaler stock
-        await db.wholesaler_products.update_one(
-            {"id": item['product_id']},
-            {"$inc": {"stock": -item['quantity']}}
-        )
-    
-    # Calculate total and get wholesaler info
-    total = sum(item['price'] * item['quantity'] for item in order_data.items)
-    wholesaler_id = order_data.items[0].get('wholesaler_id', '')
-    wholesaler = await db.users.find_one({"id": wholesaler_id}, {"_id": 0})
-    
-    # Create order
-    order_obj = Order(
-        order_type="retailer_purchase",
-        buyer_id=retailer_id,
-        buyer_name=retailer['name'],
-        seller_id=wholesaler_id,
-        seller_name=wholesaler['name'] if wholesaler else 'Unknown',
-        items=order_data.items,
-        total_amount=total,
-        status="confirmed"
-    )
-    
-    doc = order_obj.model_dump()
-    doc['created_at'] = doc['created_at'].isoformat()
-    
-    await db.orders.insert_one(doc)
-    
-    return {"message": "Purchase order created", "order_id": order_obj.id}
 
-@api_router.post("/retailer/inventory", response_model=RetailerInventory)
-async def add_to_retailer_inventory(inventory_data: RetailerInventoryCreate, retailer_id: str):
-    # Get retailer info
-    retailer = await db.users.find_one({"id": retailer_id, "role": "retailer"}, {"_id": 0})
-    if not retailer:
-        raise HTTPException(status_code=404, detail="Retailer not found")
-    
-    # Get wholesaler product
+@api_router.post("/retailer/purchase")
+async def retailer_purchase_from_wholesaler(
+    purchase_data: RetailerPurchaseRequest,
+    current_user: Dict[str, Any] = Depends(require_role("retailer")),
+):
+    """Atomically decrement wholesaler stock, record purchase order, and upsert retailer inventory."""
+    db = get_db()
     wholesaler_product = await db.wholesaler_products.find_one(
-        {"id": inventory_data.wholesaler_product_id},
-        {"_id": 0}
+        {"id": purchase_data.wholesaler_product_id}, {"_id": 0}
     )
     if not wholesaler_product:
         raise HTTPException(status_code=404, detail="Wholesaler product not found")
-    
-    # Check if already in inventory
-    existing = await db.retailer_inventory.find_one({
-        "retailer_id": retailer_id,
-        "wholesaler_product_id": inventory_data.wholesaler_product_id
-    }, {"_id": 0})
-    
-    if existing:
-        # Update stock
-        new_stock = existing['stock'] + inventory_data.quantity
-        await db.retailer_inventory.update_one(
-            {"id": existing['id']},
-            {"$set": {"stock": new_stock, "customer_price": inventory_data.customer_price}}
-        )
-        existing['stock'] = new_stock
-        existing['customer_price'] = inventory_data.customer_price
-        if isinstance(existing.get('created_at'), str):
-            existing['created_at'] = datetime.fromisoformat(existing['created_at'])
-        return existing
-    
-    # Create new inventory item
-    inventory_obj = RetailerInventory(
-        retailer_id=retailer_id,
-        retailer_name=retailer['name'],
-        retailer_city=retailer['city'],
-        wholesaler_product_id=inventory_data.wholesaler_product_id,
-        product_name=wholesaler_product['name'],
-        product_description=wholesaler_product['description'],
-        product_category=wholesaler_product['category'],
-        product_image_url=wholesaler_product['image_url'],
-        wholesale_price=wholesaler_product['price'],
-        customer_price=inventory_data.customer_price,
-        stock=inventory_data.quantity
-    )
-    
-    doc = inventory_obj.model_dump()
-    doc['created_at'] = doc['created_at'].isoformat()
-    
-    await db.retailer_inventory.insert_one(doc)
-    return inventory_obj
 
-@api_router.get("/retailer/inventory/{retailer_id}", response_model=List[RetailerInventory])
-async def get_retailer_inventory(retailer_id: str):
+    if purchase_data.customer_price < wholesaler_product["price"]:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Customer price must be at least wholesale price (${wholesaler_product['price']})",
+        )
+
+    stock_update = await db.wholesaler_products.update_one(
+        {"id": purchase_data.wholesaler_product_id, "stock": {"$gte": purchase_data.quantity}},
+        {"$inc": {"stock": -purchase_data.quantity}},
+    )
+    if stock_update.matched_count == 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Insufficient stock for {wholesaler_product['name']}. Available: {wholesaler_product['stock']}",
+        )
+
+    unit_price = float(wholesaler_product["price"])
+    total_amount = round(unit_price * purchase_data.quantity, 2)
+    items = [
+        {
+            "product_id": wholesaler_product["id"],
+            "product_name": wholesaler_product["name"],
+            "quantity": purchase_data.quantity,
+            "price": unit_price,
+            "wholesaler_id": wholesaler_product["wholesaler_id"],
+        }
+    ]
+    order_obj = Order(
+        order_type="retailer_purchase",
+        buyer_id=current_user["id"],
+        buyer_name=current_user["name"],
+        seller_id=wholesaler_product["wholesaler_id"],
+        seller_name=wholesaler_product["wholesaler_name"],
+        items=items,
+        total_amount=total_amount,
+        status="confirmed",
+        payment_method="b2b_direct",
+    )
+    order_doc = order_obj.model_dump()
+    order_doc["created_at"] = order_doc["created_at"].isoformat()
+    sig, env = _build_order_security_fields(order_doc)
+    order_doc["pqc_receipt_signature"] = sig
+    order_doc["pqc_encrypted_envelope"] = env
+    await db.orders.insert_one(order_doc)
+
+    existing_inv = await db.retailer_inventory.find_one(
+        {
+            "retailer_id": current_user["id"],
+            "wholesaler_product_id": purchase_data.wholesaler_product_id,
+        },
+        {"_id": 0},
+    )
+    if existing_inv:
+        new_stock = existing_inv["stock"] + purchase_data.quantity
+        await db.retailer_inventory.update_one(
+            {"id": existing_inv["id"]},
+            {
+                "$set": {
+                    "stock": new_stock,
+                    "customer_price": purchase_data.customer_price,
+                    "wholesale_price": unit_price,
+                }
+            },
+        )
+        existing_inv["stock"] = new_stock
+        existing_inv["customer_price"] = purchase_data.customer_price
+        existing_inv["wholesale_price"] = unit_price
+        inv_result = _parse_dt(existing_inv)
+    else:
+        inv_obj = RetailerInventory(
+            retailer_id=current_user["id"],
+            retailer_name=current_user["name"],
+            retailer_city=current_user["city"],
+            wholesaler_product_id=wholesaler_product["id"],
+            product_name=wholesaler_product["name"],
+            product_description=wholesaler_product["description"],
+            product_category=wholesaler_product["category"],
+            product_image_url=wholesaler_product["image_url"],
+            wholesale_price=unit_price,
+            customer_price=purchase_data.customer_price,
+            stock=purchase_data.quantity,
+        )
+        inv_doc = inv_obj.model_dump()
+        inv_doc["created_at"] = inv_doc["created_at"].isoformat()
+        await db.retailer_inventory.insert_one(dict(inv_doc))
+        inv_result = _parse_dt(inv_doc)
+
+    return {
+        "message": "Purchase order completed and inventory updated",
+        "order_id": order_obj.id,
+        "inventory_item": inv_result,
+    }
+
+
+@api_router.get("/retailer/inventory", response_model=List[RetailerInventory])
+async def get_retailer_inventory(
+    current_user: Dict[str, Any] = Depends(require_role("retailer")),
+):
+    db = get_db()
     inventory = await db.retailer_inventory.find(
-        {"retailer_id": retailer_id},
-        {"_id": 0}
+        {"retailer_id": current_user["id"]}, {"_id": 0}
     ).to_list(1000)
-    
-    for item in inventory:
-        if isinstance(item.get('created_at'), str):
-            item['created_at'] = datetime.fromisoformat(item['created_at'])
-    
-    return inventory
+    return [_parse_dt(item) for item in inventory]
+
 
 @api_router.put("/retailer/inventory/{inventory_id}")
-async def update_retailer_inventory(inventory_id: str, customer_price: float, stock: int):
+async def update_retailer_inventory(
+    inventory_id: str,
+    payload: RetailerInventoryUpdate,
+    current_user: Dict[str, Any] = Depends(require_role("retailer")),
+):
+    db = get_db()
     result = await db.retailer_inventory.update_one(
-        {"id": inventory_id},
-        {"$set": {"customer_price": customer_price, "stock": stock}}
+        {"id": inventory_id, "retailer_id": current_user["id"]},
+        {"$set": {"customer_price": payload.customer_price, "stock": payload.stock}},
     )
-    
-    if result.modified_count == 0:
+    if result.matched_count == 0:
         raise HTTPException(status_code=404, detail="Inventory item not found")
-    
     return {"message": "Inventory updated successfully"}
 
+
 @api_router.delete("/retailer/inventory/{inventory_id}")
-async def delete_retailer_inventory(inventory_id: str):
-    result = await db.retailer_inventory.delete_one({"id": inventory_id})
-    
+async def delete_retailer_inventory(
+    inventory_id: str,
+    current_user: Dict[str, Any] = Depends(require_role("retailer")),
+):
+    db = get_db()
+    result = await db.retailer_inventory.delete_one(
+        {"id": inventory_id, "retailer_id": current_user["id"]}
+    )
     if result.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Inventory item not found")
-    
     return {"message": "Inventory item deleted successfully"}
 
-@api_router.get("/retailer/orders/purchases/{retailer_id}", response_model=List[Order])
-async def get_retailer_purchase_orders(retailer_id: str):
-    orders = await db.orders.find(
-        {"buyer_id": retailer_id, "order_type": "retailer_purchase"},
-        {"_id": 0}
-    ).to_list(1000)
-    
-    for order in orders:
-        if isinstance(order.get('created_at'), str):
-            order['created_at'] = datetime.fromisoformat(order['created_at'])
-    
-    return orders
 
-@api_router.get("/retailer/orders/sales/{retailer_id}", response_model=List[Order])
-async def get_retailer_sales_orders(retailer_id: str):
+@api_router.get("/retailer/orders/purchases", response_model=List[Order])
+async def get_retailer_purchase_orders(
+    current_user: Dict[str, Any] = Depends(require_role("retailer")),
+):
+    db = get_db()
     orders = await db.orders.find(
-        {"seller_id": retailer_id, "order_type": "customer_purchase"},
-        {"_id": 0}
+        {"buyer_id": current_user["id"], "order_type": "retailer_purchase"},
+        {"_id": 0},
     ).to_list(1000)
-    
-    for order in orders:
-        if isinstance(order.get('created_at'), str):
-            order['created_at'] = datetime.fromisoformat(order['created_at'])
-    
-    return orders
+    return [_parse_dt(o) for o in orders]
+
+
+@api_router.get("/retailer/orders/sales", response_model=List[Order])
+async def get_retailer_sales_orders(
+    current_user: Dict[str, Any] = Depends(require_role("retailer")),
+):
+    db = get_db()
+    orders = await db.orders.find(
+        {"seller_id": current_user["id"], "order_type": "customer_purchase"},
+        {"_id": 0},
+    ).to_list(1000)
+    return [_parse_dt(o) for o in orders]
+
 
 # ============ Customer Routes ============
 
-@api_router.get("/customer/products", response_model=List[RetailerInventory])
-async def get_customer_products(city: Optional[str] = None, category: Optional[str] = None):
-    query = {"stock": {"$gt": 0}}
-    
-    if city:
-        query["retailer_city"] = city
-    if category:
-        query["product_category"] = category
-    
-    products = await db.retailer_inventory.find(query, {"_id": 0}).to_list(1000)
-    
-    for product in products:
-        if isinstance(product.get('created_at'), str):
-            product['created_at'] = datetime.fromisoformat(product['created_at'])
-    
-    return products
 
-@api_router.get("/customer/orders/{customer_id}", response_model=List[Order])
-async def get_customer_orders(customer_id: str):
+@api_router.get("/customer/products", response_model=List[RetailerInventory])
+async def get_customer_products(
+    city: Optional[str] = None,
+    category: Optional[str] = None,
+    current_user: Dict[str, Any] = Depends(require_role("customer")),
+):
+    db = get_db()
+    query: Dict[str, Any] = {"stock": {"$gt": 0}}
+    if city and city.lower() != "all":
+        query["retailer_city"] = {"$regex": f"^{re.escape(city.strip())}$", "$options": "i"}
+    if category and category.lower() != "all":
+        query["product_category"] = category
+
+    products = await db.retailer_inventory.find(query, {"_id": 0}).to_list(1000)
+    return [_parse_dt(p) for p in products]
+
+
+@api_router.get("/customer/orders", response_model=List[Order])
+async def get_customer_orders(
+    current_user: Dict[str, Any] = Depends(require_role("customer")),
+):
+    db = get_db()
     orders = await db.orders.find(
-        {"buyer_id": customer_id, "order_type": "customer_purchase"},
-        {"_id": 0}
+        {"buyer_id": current_user["id"], "order_type": "customer_purchase"},
+        {"_id": 0},
     ).to_list(1000)
-    
-    for order in orders:
-        if isinstance(order.get('created_at'), str):
-            order['created_at'] = datetime.fromisoformat(order['created_at'])
-    
-    return orders
+    return [_parse_dt(o) for o in orders]
+
 
 # ============ Order Management ============
 
-@api_router.put("/orders/{order_id}/status")
-async def update_order_status(order_id: str, status_data: UpdateOrderStatus):
-    result = await db.orders.update_one(
-        {"id": order_id},
-        {"$set": {"status": status_data.status}}
-    )
-    
-    if result.modified_count == 0:
-        raise HTTPException(status_code=404, detail="Order not found")
-    
-    return {"message": "Order status updated successfully"}
 
-# ============ Payment Routes (Stripe) - Updated for Local ============
+@api_router.put("/orders/{order_id}/status")
+async def update_order_status(
+    order_id: str,
+    status_data: UpdateOrderStatus,
+    current_user: Dict[str, Any] = Depends(require_role("wholesaler", "retailer")),
+):
+    db = get_db()
+    result = await db.orders.update_one(
+        {"id": order_id, "seller_id": current_user["id"]},
+        {"$set": {"status": status_data.status}},
+    )
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Order not found")
+    return {"message": "Order status updated successfully", "status": status_data.status}
+
+
+# ============ Payment Routes (Dual Mode: PQC Mock/COD + Stripe) ============
+
+
+@api_router.post("/payments/mock-checkout")
+async def mock_checkout(
+    request: MockCheckoutRequest,
+    current_user: Dict[str, Any] = Depends(require_role("customer")),
+):
+    if settings.payment_mode not in {"dual", "mock"}:
+        raise HTTPException(status_code=403, detail="Local mock checkout is disabled")
+
+    db = get_db()
+    resolved_items, total_amount = await _validate_and_price_cart(db, request.cart_items)
+    orders = await _fulfill_customer_orders(
+        db,
+        current_user,
+        resolved_items,
+        payment_method=request.payment_method,
+        shipping_note=request.shipping_note,
+    )
+
+    tx = PaymentTransaction(
+        session_id=f"local_{orders[0]['id']}",
+        customer_id=current_user["id"],
+        customer_name=current_user["name"],
+        order_items=resolved_items,
+        amount=total_amount,
+        currency="usd",
+        payment_status="paid",
+        fulfilled=True,
+        order_ids=[o["id"] for o in orders],
+        metadata={"mode": request.payment_method, "pqc": "ML-KEM-768+ML-DSA-65"},
+        pqc_encrypted_envelope=encrypt_envelope(
+            {
+                "customer_id": current_user["id"],
+                "amount": total_amount,
+                "order_ids": [o["id"] for o in orders],
+                "payment_method": request.payment_method,
+            }
+        ),
+    )
+    tx_doc = tx.model_dump()
+    tx_doc["created_at"] = tx_doc["created_at"].isoformat()
+    await db.payment_transactions.insert_one(dict(tx_doc))
+
+    return {
+        "payment_status": "paid",
+        "payment_id": tx.id,
+        "total_amount": total_amount,
+        "orders": orders,
+    }
+
 
 @api_router.post("/payments/create-checkout")
-async def create_checkout_session(request: CreateCheckoutRequest, customer_id: str, http_request: Request):
-    # Get customer info
-    customer = await db.users.find_one({"id": customer_id, "role": "customer"}, {"_id": 0})
-    if not customer:
-        raise HTTPException(status_code=404, detail="Customer not found")
-    
-    # Calculate total amount (backend-controlled pricing)
-    total_amount = sum(float(item['price']) * int(item['quantity']) for item in request.cart_items)
-    
-    # Initialize Stripe
-    stripe.api_key = os.environ.get('STRIPE_API_KEY')
-    
-    # Get host URL
-    host_url = request.origin_url
-    
-    # Create success and cancel URLs
+async def create_checkout_session(
+    request: CreateCheckoutRequest,
+    current_user: Dict[str, Any] = Depends(require_role("customer")),
+):
+    if settings.payment_mode not in {"dual", "stripe"}:
+        raise HTTPException(status_code=403, detail="Stripe checkout is disabled")
+    if not settings.stripe_api_key:
+        raise HTTPException(
+            status_code=400,
+            detail="STRIPE_API_KEY is not configured. Use Instant / COD Checkout or configure Stripe test keys.",
+        )
+
+    db = get_db()
+    resolved_items, total_amount = await _validate_and_price_cart(db, request.cart_items)
+    stripe.api_key = settings.stripe_api_key
+
+    host_url = request.origin_url.rstrip("/")
     success_url = f"{host_url}/customer?payment=success&session_id={{CHECKOUT_SESSION_ID}}"
     cancel_url = f"{host_url}/customer?payment=cancelled"
-    
-    # Prepare metadata
     metadata = {
-        "customer_id": customer_id,
-        "customer_name": customer['name'],
-        "order_type": "customer_purchase"
+        "customer_id": current_user["id"],
+        "customer_name": current_user["name"],
+        "order_type": "customer_purchase",
     }
-    
+
     try:
-        # Create Stripe checkout session
         checkout_session = stripe.checkout.Session.create(
-            payment_method_types=['card'],
-            line_items=[{
-                'price_data': {
-                    'currency': 'usd',
-                    'product_data': {
-                        'name': f"Order for {customer['name']}",
-                        'description': f"{len(request.cart_items)} items"
+            payment_method_types=["card"],
+            line_items=[
+                {
+                    "price_data": {
+                        "currency": "usd",
+                        "product_data": {
+                            "name": f"Order for {current_user['name']}",
+                            "description": f"{len(resolved_items)} items",
+                        },
+                        "unit_amount": int(round(total_amount * 100)),
                     },
-                    'unit_amount': int(total_amount * 100),  # Stripe uses cents
-                },
-                'quantity': 1,
-            }],
-            mode='payment',
+                    "quantity": 1,
+                }
+            ],
+            mode="payment",
             success_url=success_url,
             cancel_url=cancel_url,
-            metadata=metadata
+            metadata=metadata,
         )
-        
-        # Create payment transaction record
-        payment_transaction = PaymentTransaction(
+
+        tx = PaymentTransaction(
             session_id=checkout_session.id,
-            customer_id=customer_id,
-            customer_name=customer['name'],
-            order_items=request.cart_items,
+            customer_id=current_user["id"],
+            customer_name=current_user["name"],
+            order_items=resolved_items,
             amount=total_amount,
             currency="usd",
             payment_status="initiated",
-            metadata=metadata
+            fulfilled=False,
+            metadata=metadata,
+            pqc_encrypted_envelope=encrypt_envelope(
+                {
+                    "session_id": checkout_session.id,
+                    "customer_id": current_user["id"],
+                    "amount": total_amount,
+                    "items": resolved_items,
+                }
+            ),
         )
-        
-        doc = payment_transaction.model_dump()
-        doc['created_at'] = doc['created_at'].isoformat()
-        
-        await db.payment_transactions.insert_one(doc)
-        
+        tx_doc = tx.model_dump()
+        tx_doc["created_at"] = tx_doc["created_at"].isoformat()
+        await db.payment_transactions.insert_one(dict(tx_doc))
         return {"url": checkout_session.url, "session_id": checkout_session.id}
-    
-    except stripe.error.StripeError as e:
-        logger.error(f"Stripe error: {str(e)}")
-        raise HTTPException(status_code=400, detail=str(e))
+    except stripe.StripeError as exc:
+        logger.error("Stripe error: %s", exc)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @api_router.get("/payments/checkout-status/{session_id}")
-async def get_checkout_status(session_id: str):
-    # Get payment transaction from database
-    payment_tx = await db.payment_transactions.find_one({"session_id": session_id}, {"_id": 0})
-    
+async def get_checkout_status(
+    session_id: str,
+    current_user: Dict[str, Any] = Depends(require_role("customer")),
+):
+    db = get_db()
+    payment_tx = await db.payment_transactions.find_one(
+        {"session_id": session_id, "customer_id": current_user["id"]}, {"_id": 0}
+    )
     if not payment_tx:
         raise HTTPException(status_code=404, detail="Payment transaction not found")
-    
-    # If already processed, return cached status
-    if payment_tx['payment_status'] in ['paid', 'failed', 'expired']:
+
+    if payment_tx.get("fulfilled") or payment_tx["payment_status"] in {"paid", "failed", "expired"}:
         return payment_tx
-    
-    # Check status with Stripe
-    stripe.api_key = os.environ.get('STRIPE_API_KEY')
-    
+
+    if not settings.stripe_api_key:
+        raise HTTPException(status_code=400, detail="STRIPE_API_KEY is not configured")
+    stripe.api_key = settings.stripe_api_key
+
     try:
         checkout_session = stripe.checkout.Session.retrieve(session_id)
-        
-        # Map Stripe payment status
-        payment_status = 'initiated'
-        if checkout_session.payment_status == 'paid':
-            payment_status = 'paid'
-        elif checkout_session.payment_status == 'unpaid':
-            payment_status = 'failed'
-        
-        # Update payment transaction status
+        if checkout_session.payment_status == "paid":
+            updated_tx = await _fulfill_stripe_session(db, session_id)
+            updated_tx["status"] = checkout_session.status
+            return updated_tx
+
+        new_status = "failed" if checkout_session.payment_status == "unpaid" else "initiated"
         await db.payment_transactions.update_one(
             {"session_id": session_id},
-            {"$set": {
-                "payment_status": payment_status,
-                "status": checkout_session.status
-            }}
+            {"$set": {"payment_status": new_status, "status": checkout_session.status}},
         )
-        
-        # If payment is successful and not already processed, create order
-        if payment_status == 'paid' and payment_tx['payment_status'] != 'paid':
-            # Create order
-            retailer_id = payment_tx['order_items'][0].get('retailer_id', '')
-            retailer = await db.users.find_one({"id": retailer_id}, {"_id": 0})
-            
-            order_obj = Order(
-                order_type="customer_purchase",
-                buyer_id=payment_tx['customer_id'],
-                buyer_name=payment_tx['customer_name'],
-                seller_id=retailer_id,
-                seller_name=retailer['name'] if retailer else 'Unknown',
-                items=payment_tx['order_items'],
-                total_amount=payment_tx['amount'],
-                status="confirmed"
-            )
-            
-            order_doc = order_obj.model_dump()
-            order_doc['created_at'] = order_doc['created_at'].isoformat()
-            
-            await db.orders.insert_one(order_doc)
-            
-            # Update retailer inventory stock
-            for item in payment_tx['order_items']:
-                await db.retailer_inventory.update_one(
-                    {"id": item['product_id']},
-                    {"$inc": {"stock": -item['quantity']}}
-                )
-        
-        payment_tx['payment_status'] = payment_status
-        payment_tx['status'] = checkout_session.status
-        
+        payment_tx["payment_status"] = new_status
+        payment_tx["status"] = checkout_session.status
         return payment_tx
-    
-    except stripe.error.StripeError as e:
-        logger.error(f"Stripe error: {str(e)}")
-        raise HTTPException(status_code=400, detail=str(e))
+    except stripe.StripeError as exc:
+        logger.error("Stripe error: %s", exc)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @api_router.post("/webhook/stripe")
 async def stripe_webhook(request: Request):
-    # Get raw request body
     body = await request.body()
     signature = request.headers.get("Stripe-Signature")
-    
-    stripe.api_key = os.environ.get('STRIPE_API_KEY')
-    webhook_secret = os.environ.get('STRIPE_WEBHOOK_SECRET', '')
-    
+    stripe.api_key = settings.stripe_api_key
+    webhook_secret = settings.stripe_webhook_secret
+
     try:
-        # Verify webhook signature
         if webhook_secret:
-            event = stripe.Webhook.construct_event(
-                body, signature, webhook_secret
-            )
+            event = stripe.Webhook.construct_event(body, signature, webhook_secret)
         else:
-            # For testing without webhook signature verification
-            import json
             event = json.loads(body)
-        
-        # Handle the event
-        if event['type'] == 'checkout.session.completed':
-            session = event['data']['object']
-            
-            # Update payment transaction
+
+        db = get_db()
+        if event["type"] == "checkout.session.completed":
+            session_id = event["data"]["object"]["id"]
+            await _fulfill_stripe_session(db, session_id)
+        elif event["type"] == "checkout.session.expired":
+            session_id = event["data"]["object"]["id"]
             await db.payment_transactions.update_one(
-                {"session_id": session['id']},
-                {"$set": {
-                    "payment_status": "paid",
-                    "event_type": event['type']
-                }}
+                {"session_id": session_id, "fulfilled": False},
+                {"$set": {"payment_status": "expired", "event_type": event["type"]}},
             )
-        
-        elif event['type'] == 'checkout.session.expired':
-            session = event['data']['object']
-            
-            await db.payment_transactions.update_one(
-                {"session_id": session['id']},
-                {"$set": {
-                    "payment_status": "expired",
-                    "event_type": event['type']
-                }}
-            )
-        
         return {"status": "success"}
-    
-    except stripe.error.SignatureVerificationError as e:
-        logger.error(f"Webhook signature verification failed: {str(e)}")
-        raise HTTPException(status_code=400, detail="Invalid signature")
-    except Exception as e:
-        logger.error(f"Webhook error: {str(e)}")
-        raise HTTPException(status_code=400, detail=str(e))
+    except stripe.SignatureVerificationError as exc:
+        logger.error("Webhook signature verification failed: %s", exc)
+        raise HTTPException(status_code=400, detail="Invalid signature") from exc
+    except Exception as exc:
+        logger.error("Webhook error: %s", exc)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
 
 # ============ General Routes ============
 
+
 @api_router.get("/cities")
 async def get_cities():
-    cities = await db.users.distinct("city")
-    return cities
+    db = get_db()
+    cities = await db.retailer_inventory.distinct("retailer_city")
+    if not cities:
+        cities = await db.users.distinct("city")
+    return sorted({c for c in cities if c})
+
 
 @api_router.get("/categories")
 async def get_categories():
+    db = get_db()
     categories = await db.retailer_inventory.distinct("product_category")
-    return categories
+    return sorted({c for c in categories if c})
 
-# Include router
+
 app.include_router(api_router)
-
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=settings.cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-@app.on_event("shutdown")
-async def shutdown_db_client():
-    client.close()
