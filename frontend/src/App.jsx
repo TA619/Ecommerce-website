@@ -34,7 +34,7 @@ function App() {
 
     const handleExpired = () => {
       setUser(null);
-      toast.error('Session expired. Please login again.');
+      toast.error('Your session has expired. Please sign in again.');
     };
     window.addEventListener('auth:expired', handleExpired);
     return () => window.removeEventListener('auth:expired', handleExpired);
@@ -55,8 +55,8 @@ function App() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="surface-panel px-8 py-5 text-slate-200 font-medium">
-          Verifying post-quantum session...
+        <div className="surface-panel px-6 py-4 text-sm text-slate-300 font-medium">
+          Loading workspace...
         </div>
       </div>
     );
