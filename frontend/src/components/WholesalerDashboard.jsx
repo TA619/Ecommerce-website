@@ -1,28 +1,49 @@
-import { useState, useEffect } from 'react';
-import axios from 'axios';
-import { API } from '../App';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Button } from './ui/button';
-import { Input } from './ui/input';
-import { Label } from './ui/label';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog';
-import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
-import { Package, ShoppingBag, LogOut, Plus, Edit, Trash2 } from 'lucide-react';
+import {
+  Package,
+  ShoppingBag,
+  LogOut,
+  Plus,
+  Edit,
+  Trash2,
+  Search,
+  Layers,
+  DollarSign,
+} from 'lucide-react';
+import api from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import PqcBadge from '@/components/PqcBadge';
+import ProductImage from '@/components/ProductImage';
+import OrderCard from '@/components/OrderCard';
+
+const EMPTY_FORM = {
+  name: '',
+  description: '',
+  category: '',
+  price: '',
+  stock: '',
+  image_url: '',
+};
 
 const WholesalerDashboard = ({ user, onLogout }) => {
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [showAddProduct, setShowAddProduct] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
-  const [productForm, setProductForm] = useState({
-    name: '',
-    description: '',
-    category: '',
-    price: '',
-    stock: '',
-    image_url: ''
-  });
+  const [productForm, setProductForm] = useState(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     fetchProducts();
@@ -31,39 +52,57 @@ const WholesalerDashboard = ({ user, onLogout }) => {
 
   const fetchProducts = async () => {
     try {
-      const response = await axios.get(`${API}/wholesaler/products?wholesaler_id=${user.id}`);
+      const response = await api.get('/wholesaler/products');
       setProducts(response.data);
-    } catch (error) {
+    } catch {
       toast.error('Failed to fetch products');
     }
   };
 
   const fetchOrders = async () => {
     try {
-      const response = await axios.get(`${API}/wholesaler/orders/${user.id}`);
+      const response = await api.get('/wholesaler/orders');
       setOrders(response.data);
-    } catch (error) {
+    } catch {
       toast.error('Failed to fetch orders');
     }
   };
 
-  const handleAddProduct = async (e) => {
+  const handleSaveProduct = async (e) => {
     e.preventDefault();
+    setSaving(true);
+    const payload = {
+      name: productForm.name.trim(),
+      description: productForm.description.trim(),
+      category: productForm.category.trim(),
+      price: Number(productForm.price),
+      stock: Number(productForm.stock),
+      image_url: productForm.image_url.trim(),
+    };
+
     try {
       if (editingProduct) {
-        await axios.put(`${API}/wholesaler/products/${editingProduct.id}`, productForm);
-        toast.success('Product updated successfully');
+        await api.put(`/wholesaler/products/${editingProduct.id}`, payload);
+        toast.success('Product updated');
       } else {
-        await axios.post(`${API}/wholesaler/products?wholesaler_id=${user.id}`, productForm);
-        toast.success('Product added successfully');
+        await api.post('/wholesaler/products', payload);
+        toast.success('Product added to catalog');
       }
       setShowAddProduct(false);
       setEditingProduct(null);
-      setProductForm({ name: '', description: '', category: '', price: '', stock: '', image_url: '' });
+      setProductForm(EMPTY_FORM);
       fetchProducts();
     } catch (error) {
-      toast.error('Failed to save product');
+      toast.error(error.response?.data?.detail || 'Failed to save product');
+    } finally {
+      setSaving(false);
     }
+  };
+
+  const openCreateModal = () => {
+    setEditingProduct(null);
+    setProductForm(EMPTY_FORM);
+    setShowAddProduct(true);
   };
 
   const handleEditProduct = (product) => {
@@ -74,201 +113,188 @@ const WholesalerDashboard = ({ user, onLogout }) => {
       category: product.category,
       price: product.price.toString(),
       stock: product.stock.toString(),
-      image_url: product.image_url
+      image_url: product.image_url,
     });
     setShowAddProduct(true);
   };
 
   const handleDeleteProduct = async (productId) => {
-    if (!window.confirm('Are you sure you want to delete this product?')) return;
-    
+    if (!window.confirm('Delete this wholesale product?')) return;
     try {
-      await axios.delete(`${API}/wholesaler/products/${productId}`);
-      toast.success('Product deleted successfully');
+      await api.delete(`/wholesaler/products/${productId}`);
+      toast.success('Product deleted');
       fetchProducts();
     } catch (error) {
-      toast.error('Failed to delete product');
+      toast.error(error.response?.data?.detail || 'Failed to delete product');
     }
   };
 
-  const totalRevenue = orders.reduce((sum, order) => sum + order.total_amount, 0);
-  const pendingOrders = orders.filter(o => o.status === 'pending').length;
+  const handleUpdateOrderStatus = async (orderId, nextStatus) => {
+    try {
+      await api.put(`/orders/${orderId}/status`, { status: nextStatus });
+      toast.success(`Order marked ${nextStatus}`);
+      fetchOrders();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to update status');
+    }
+  };
+
+  const filteredProducts = products.filter(
+    (p) =>
+      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.category.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+  const totalRevenue = orders
+    .filter((o) => o.status !== 'cancelled')
+    .reduce((sum, order) => sum + order.total_amount, 0);
+  const totalUnits = products.reduce((sum, p) => sum + p.stock, 0);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-slate-900 to-gray-900">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
       {/* Header */}
-      <div className="glass-card mx-4 mt-4 p-6 flex justify-between items-center">
+      <header className="surface-panel p-5 flex flex-wrap justify-between items-center gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white" data-testid="wholesaler-dashboard-title">Wholesaler Dashboard</h1>
-          <p className="text-slate-400 mt-1">Welcome back, {user.name}</p>
+          <div className="flex items-center gap-2.5">
+            <span className="px-2.5 py-0.5 rounded-md bg-sky-500/15 border border-sky-500/30 text-sky-300 text-xs font-semibold">
+              Wholesaler Portal
+            </span>
+            <span className="text-slate-400 text-xs">{user.city}</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white mt-1" data-testid="wholesaler-dashboard-title">
+            {user.name}
+          </h1>
         </div>
-        <Button onClick={onLogout} variant="outline" data-testid="logout-button">
-          <LogOut className="w-4 h-4 mr-2" />
-          Logout
-        </Button>
+        <div className="flex items-center gap-3">
+          <PqcBadge />
+          <Button onClick={onLogout} variant="outline" size="sm" data-testid="logout-button">
+            <LogOut className="w-4 h-4 mr-2" />
+            Sign Out
+          </Button>
+        </div>
+      </header>
+
+      {/* KPIs */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="surface-panel border-slate-800">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between">
+            <CardTitle className="text-slate-400 text-xs uppercase tracking-wider">Catalog SKUs</CardTitle>
+            <Package className="w-4 h-4 text-sky-400" />
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold text-white font-mono" data-testid="total-products-count">
+              {products.length}
+            </p>
+          </CardContent>
+        </Card>
+        <Card className="surface-panel border-slate-800">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between">
+            <CardTitle className="text-slate-400 text-xs uppercase tracking-wider">Units in Stock</CardTitle>
+            <Layers className="w-4 h-4 text-indigo-400" />
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold text-white font-mono">{totalUnits}</p>
+          </CardContent>
+        </Card>
+        <Card className="surface-panel border-slate-800">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between">
+            <CardTitle className="text-slate-400 text-xs uppercase tracking-wider">Retailer Orders</CardTitle>
+            <ShoppingBag className="w-4 h-4 text-violet-400" />
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold text-white font-mono" data-testid="total-orders-count">
+              {orders.length}
+            </p>
+          </CardContent>
+        </Card>
+        <Card className="surface-panel border-slate-800">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between">
+            <CardTitle className="text-slate-400 text-xs uppercase tracking-wider">Gross Revenue</CardTitle>
+            <DollarSign className="w-4 h-4 text-emerald-400" />
+          </CardHeader>
+          <CardContent>
+            <p className="text-3xl font-bold text-emerald-400 font-mono" data-testid="total-revenue">
+              ${totalRevenue.toFixed(2)}
+            </p>
+          </CardContent>
+        </Card>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mx-4 mt-6">
-        <Card className="bg-slate-800/50 border-slate-700">
-          <CardHeader>
-            <CardTitle className="text-slate-300 text-sm">Total Products</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold text-white" data-testid="total-products-count">{products.length}</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-slate-800/50 border-slate-700">
-          <CardHeader>
-            <CardTitle className="text-slate-300 text-sm">Total Orders</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold text-white" data-testid="total-orders-count">{orders.length}</p>
-          </CardContent>
-        </Card>
-        <Card className="bg-slate-800/50 border-slate-700">
-          <CardHeader>
-            <CardTitle className="text-slate-300 text-sm">Total Revenue</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-3xl font-bold text-white" data-testid="total-revenue">${totalRevenue.toFixed(2)}</p>
-          </CardContent>
-        </Card>
-      </div>
+      {/* Tabs */}
+      <Tabs defaultValue="products" className="space-y-5">
+        <TabsList className="surface-panel p-1.5 inline-flex">
+          <TabsTrigger value="products" data-testid="products-tab">
+            <Package className="w-4 h-4 mr-2" />
+            Catalog ({products.length})
+          </TabsTrigger>
+          <TabsTrigger value="orders" data-testid="orders-tab">
+            <ShoppingBag className="w-4 h-4 mr-2" />
+            Retailer Orders ({orders.length})
+          </TabsTrigger>
+        </TabsList>
 
-      {/* Main Content */}
-      <div className="mx-4 mt-6 mb-8">
-        <Tabs defaultValue="products" className="space-y-6">
-          <TabsList className="glass-card p-1">
-            <TabsTrigger value="products" data-testid="products-tab">
-              <Package className="w-4 h-4 mr-2" />
-              Products
-            </TabsTrigger>
-            <TabsTrigger value="orders" data-testid="orders-tab">
-              <ShoppingBag className="w-4 h-4 mr-2" />
-              Orders
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="products">
-            <div className="glass-card p-6">
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-white">My Products</h2>
-                <Dialog open={showAddProduct} onOpenChange={setShowAddProduct}>
-                  <DialogTrigger asChild>
-                    <Button data-testid="add-product-button" onClick={() => {
-                      setEditingProduct(null);
-                      setProductForm({ name: '', description: '', category: '', price: '', stock: '', image_url: '' });
-                    }}>
-                      <Plus className="w-4 h-4 mr-2" />
-                      Add Product
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="bg-slate-800 border-slate-700">
-                    <DialogHeader>
-                      <DialogTitle className="text-white">
-                        {editingProduct ? 'Edit Product' : 'Add New Product'}
-                      </DialogTitle>
-                    </DialogHeader>
-                    <form onSubmit={handleAddProduct} className="space-y-4">
-                      <div>
-                        <Label>Product Name</Label>
-                        <Input
-                          data-testid="product-name-input"
-                          value={productForm.name}
-                          onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
-                          required
-                          className="bg-slate-700 border-slate-600"
-                        />
-                      </div>
-                      <div>
-                        <Label>Description</Label>
-                        <Input
-                          data-testid="product-description-input"
-                          value={productForm.description}
-                          onChange={(e) => setProductForm({ ...productForm, description: e.target.value })}
-                          required
-                          className="bg-slate-700 border-slate-600"
-                        />
-                      </div>
-                      <div>
-                        <Label>Category</Label>
-                        <Input
-                          data-testid="product-category-input"
-                          value={productForm.category}
-                          onChange={(e) => setProductForm({ ...productForm, category: e.target.value })}
-                          required
-                          className="bg-slate-700 border-slate-600"
-                        />
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <Label>Price ($)</Label>
-                          <Input
-                            data-testid="product-price-input"
-                            type="number"
-                            step="0.01"
-                            value={productForm.price}
-                            onChange={(e) => setProductForm({ ...productForm, price: e.target.value })}
-                            required
-                            className="bg-slate-700 border-slate-600"
-                          />
-                        </div>
-                        <div>
-                          <Label>Stock</Label>
-                          <Input
-                            data-testid="product-stock-input"
-                            type="number"
-                            value={productForm.stock}
-                            onChange={(e) => setProductForm({ ...productForm, stock: e.target.value })}
-                            required
-                            className="bg-slate-700 border-slate-600"
-                          />
-                        </div>
-                      </div>
-                      <div>
-                        <Label>Image URL</Label>
-                        <Input
-                          data-testid="product-image-input"
-                          value={productForm.image_url}
-                          onChange={(e) => setProductForm({ ...productForm, image_url: e.target.value })}
-                          required
-                          className="bg-slate-700 border-slate-600"
-                        />
-                      </div>
-                      <Button type="submit" className="w-full" data-testid="submit-product-button">
-                        {editingProduct ? 'Update Product' : 'Add Product'}
-                      </Button>
-                    </form>
-                  </DialogContent>
-                </Dialog>
+        <TabsContent value="products">
+          <div className="surface-panel p-6 space-y-6">
+            <div className="flex flex-wrap justify-between items-center gap-4">
+              <div className="relative flex-1 min-w-[220px] max-w-sm">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Filter catalog by name or category..."
+                  className="pl-9 bg-slate-900/80 border-slate-700"
+                />
               </div>
+              <Button onClick={openCreateModal} data-testid="add-product-button">
+                <Plus className="w-4 h-4 mr-2" />
+                Add Product
+              </Button>
+            </div>
 
-              <div className="grid-auto-fit" data-testid="products-grid">
-                {products.map((product) => (
-                  <div key={product.id} className="product-card" data-testid={`product-card-${product.id}`}>
-                    <img
-                      src={product.image_url}
-                      alt={product.name}
-                      className="w-full h-48 object-cover rounded-lg mb-4"
-                    />
-                    <h3 className="text-xl font-bold text-white mb-2">{product.name}</h3>
-                    <p className="text-slate-400 text-sm mb-3">{product.description}</p>
-                    <div className="flex justify-between items-center mb-3">
-                      <span className="text-blue-400 font-semibold">${product.price}</span>
-                      <span className="text-slate-400 text-sm">Stock: {product.stock}</span>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" data-testid="products-grid">
+              {filteredProducts.map((product) => (
+                <div
+                  key={product.id}
+                  className="product-tile p-4 flex flex-col justify-between gap-4"
+                  data-testid={`product-card-${product.id}`}
+                >
+                  <div>
+                    <ProductImage src={product.image_url} alt={product.name} className="w-full h-44 object-cover rounded-xl mb-3" />
+                    <div className="flex items-start justify-between gap-2">
+                      <h3 className="text-lg font-bold text-white leading-snug">{product.name}</h3>
+                      <span className="px-2.5 py-0.5 bg-slate-800 text-slate-300 rounded-full text-xs shrink-0">
+                        {product.category}
+                      </span>
                     </div>
-                    <span className="inline-block px-3 py-1 bg-slate-700 text-slate-300 rounded-full text-xs mb-4">
-                      {product.category}
-                    </span>
+                    <p className="text-slate-400 text-sm mt-1.5 line-clamp-2">{product.description}</p>
+                  </div>
+
+                  <div className="space-y-3 pt-2 border-t border-slate-800">
+                    <div className="flex justify-between items-center">
+                      <span className="text-xl font-bold text-sky-400 font-mono">
+                        ${Number(product.price).toFixed(2)}
+                      </span>
+                      <span
+                        className={`text-xs font-medium px-2.5 py-0.5 rounded-full ${
+                          product.stock > 10
+                            ? 'bg-emerald-500/10 text-emerald-300'
+                            : product.stock > 0
+                              ? 'bg-amber-500/15 text-amber-300'
+                              : 'bg-rose-500/15 text-rose-300'
+                        }`}
+                      >
+                        Stock: {product.stock}
+                      </span>
+                    </div>
                     <div className="flex gap-2">
                       <Button
                         size="sm"
                         variant="outline"
+                        className="flex-1"
                         onClick={() => handleEditProduct(product)}
                         data-testid={`edit-product-${product.id}`}
                       >
-                        <Edit className="w-4 h-4" />
+                        <Edit className="w-3.5 h-3.5 mr-1.5" />
+                        Edit
                       </Button>
                       <Button
                         size="sm"
@@ -276,70 +302,137 @@ const WholesalerDashboard = ({ user, onLogout }) => {
                         onClick={() => handleDeleteProduct(product.id)}
                         data-testid={`delete-product-${product.id}`}
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-3.5 h-3.5" />
                       </Button>
                     </div>
                   </div>
-                ))}
-              </div>
-
-              {products.length === 0 && (
-                <div className="text-center py-12" data-testid="no-products-message">
-                  <Package className="w-16 h-16 mx-auto text-slate-600 mb-4" />
-                  <p className="text-slate-400">No products yet. Add your first product!</p>
                 </div>
-              )}
+              ))}
             </div>
-          </TabsContent>
 
-          <TabsContent value="orders">
-            <div className="glass-card p-6">
-              <h2 className="text-2xl font-bold text-white mb-6">Orders from Retailers</h2>
-              <div className="space-y-4" data-testid="orders-list">
-                {orders.map((order) => (
-                  <div key={order.id} className="product-card" data-testid={`order-card-${order.id}`}>
-                    <div className="flex justify-between items-start mb-4">
-                      <div>
-                        <h3 className="text-lg font-semibold text-white">Order #{order.id.slice(0, 8)}</h3>
-                        <p className="text-slate-400 text-sm">From: {order.buyer_name}</p>
-                        <p className="text-slate-400 text-sm">
-                          {new Date(order.created_at).toLocaleDateString()}
-                        </p>
-                      </div>
-                      <span className={`status-badge status-${order.status}`} data-testid={`order-status-${order.id}`}>
-                        {order.status}
-                      </span>
-                    </div>
-                    <div className="space-y-2 mb-4">
-                      {order.items.map((item, idx) => (
-                        <div key={idx} className="flex justify-between text-sm">
-                          <span className="text-slate-300">{item.product_name} x {item.quantity}</span>
-                          <span className="text-blue-400">${item.price * item.quantity}</span>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="border-t border-slate-700 pt-3">
-                      <div className="flex justify-between items-center">
-                        <span className="text-white font-semibold">Total:</span>
-                        <span className="text-2xl font-bold text-blue-400" data-testid={`order-total-${order.id}`}>
-                          ${order.total_amount.toFixed(2)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+            {filteredProducts.length === 0 && (
+              <div className="text-center py-12" data-testid="no-products-message">
+                <Package className="w-12 h-12 mx-auto text-slate-600 mb-3" />
+                <p className="text-slate-400">No wholesale products match your view.</p>
               </div>
+            )}
+          </div>
+        </TabsContent>
 
-              {orders.length === 0 && (
-                <div className="text-center py-12" data-testid="no-orders-message">
-                  <ShoppingBag className="w-16 h-16 mx-auto text-slate-600 mb-4" />
-                  <p className="text-slate-400">No orders yet</p>
-                </div>
-              )}
+        <TabsContent value="orders">
+          <div className="surface-panel p-6 space-y-4">
+            <h2 className="text-xl font-bold text-white">Incoming Retailer Orders</h2>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" data-testid="orders-list">
+              {orders.map((order) => (
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  partyLabel="Retailer"
+                  partyName={order.buyer_name}
+                  canUpdateStatus
+                  onUpdateStatus={handleUpdateOrderStatus}
+                  accentClass="text-sky-400"
+                />
+              ))}
             </div>
-          </TabsContent>
-        </Tabs>
-      </div>
+            {orders.length === 0 && (
+              <div className="text-center py-12" data-testid="no-orders-message">
+                <ShoppingBag className="w-12 h-12 mx-auto text-slate-600 mb-3" />
+                <p className="text-slate-400">No retailer orders yet.</p>
+              </div>
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      {/* Controlled Add / Edit Product Dialog */}
+      <Dialog
+        open={showAddProduct}
+        onOpenChange={(open) => {
+          setShowAddProduct(open);
+          if (!open) setEditingProduct(null);
+        }}
+      >
+        <DialogContent className="bg-slate-900 border-slate-700">
+          <DialogHeader>
+            <DialogTitle className="text-white">
+              {editingProduct ? 'Edit Wholesale Product' : 'Add Wholesale Product'}
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSaveProduct} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label>Product Name</Label>
+              <Input
+                data-testid="product-name-input"
+                value={productForm.name}
+                onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
+                required
+                className="bg-slate-800 border-slate-700"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Description</Label>
+              <Input
+                data-testid="product-description-input"
+                value={productForm.description}
+                onChange={(e) => setProductForm({ ...productForm, description: e.target.value })}
+                required
+                className="bg-slate-800 border-slate-700"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Category</Label>
+              <Input
+                data-testid="product-category-input"
+                value={productForm.category}
+                onChange={(e) => setProductForm({ ...productForm, category: e.target.value })}
+                required
+                className="bg-slate-800 border-slate-700"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label>Wholesale Price ($)</Label>
+                <Input
+                  data-testid="product-price-input"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  value={productForm.price}
+                  onChange={(e) => setProductForm({ ...productForm, price: e.target.value })}
+                  required
+                  className="bg-slate-800 border-slate-700"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Stock</Label>
+                <Input
+                  data-testid="product-stock-input"
+                  type="number"
+                  min="0"
+                  value={productForm.stock}
+                  onChange={(e) => setProductForm({ ...productForm, stock: e.target.value })}
+                  required
+                  className="bg-slate-800 border-slate-700"
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Image URL</Label>
+              <Input
+                data-testid="product-image-input"
+                value={productForm.image_url}
+                onChange={(e) => setProductForm({ ...productForm, image_url: e.target.value })}
+                required
+                className="bg-slate-800 border-slate-700"
+              />
+            </div>
+            <Button type="submit" className="w-full" disabled={saving} data-testid="submit-product-button">
+              {saving ? 'Saving...' : editingProduct ? 'Update Product' : 'Add Product'}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
