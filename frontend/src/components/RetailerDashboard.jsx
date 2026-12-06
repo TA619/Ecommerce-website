@@ -235,7 +235,8 @@ const RetailerDashboard = ({ user, onLogout, theme, onToggleTheme }) => {
                     </p>
                     <h3 className="text-sm font-semibold text-foreground">{product.name}</h3>
                     <p className="text-xs text-muted-foreground">
-                      {product.wholesaler_name} · {product.wholesaler_city}
+                      {product.wholesaler_name}
+                      {product.wholesaler_city ? ` · ${product.wholesaler_city}` : ''}
                     </p>
                     <p className="text-xs text-muted-foreground line-clamp-2 pt-1">
                       {product.description}
@@ -282,9 +283,10 @@ const RetailerDashboard = ({ user, onLogout, theme, onToggleTheme }) => {
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" data-testid="inventory-grid">
             {myInventory.map((item) => {
+              const cost = Number(item.wholesale_price || 0);
               const marginPct =
-                item.wholesaler_price > 0
-                  ? (((item.customer_price - item.wholesaler_price) / item.wholesaler_price) * 100).toFixed(0)
+                cost > 0
+                  ? (((item.customer_price - cost) / cost) * 100).toFixed(0)
                   : 0;
               return (
                 <div
@@ -293,7 +295,7 @@ const RetailerDashboard = ({ user, onLogout, theme, onToggleTheme }) => {
                   data-testid={`inventory-item-${item.id}`}
                 >
                   <ProductImage
-                    src={item.product_image}
+                    src={item.product_image_url || item.product_image}
                     alt={item.product_name}
                     className="w-full h-40 object-cover border-b border-border"
                   />
@@ -311,7 +313,7 @@ const RetailerDashboard = ({ user, onLogout, theme, onToggleTheme }) => {
                         <div>
                           <p className="text-muted-foreground">Cost</p>
                           <p className="font-medium text-foreground tabular-nums">
-                            ${item.wholesaler_price.toFixed(2)}
+                            ${Number(item.wholesale_price || 0).toFixed(2)}
                           </p>
                         </div>
                         <div>
@@ -507,7 +509,7 @@ const RetailerDashboard = ({ user, onLogout, theme, onToggleTheme }) => {
                 <Input
                   type="number"
                   step="0.01"
-                  min={editInventory.wholesaler_price}
+                  min={editInventory.wholesale_price}
                   value={editInventory.customer_price}
                   onChange={(e) =>
                     setEditInventory({ ...editInventory, customer_price: e.target.value })

@@ -389,7 +389,7 @@ const CustomerDashboard = ({ user, onLogout, theme, onToggleTheme }) => {
                 data-testid={`product-card-${product.id}`}
               >
                 <ProductImage
-                  src={product.product_image}
+                  src={product.product_image_url || product.product_image}
                   alt={product.product_name}
                   className="w-full aspect-[4/3] object-cover border-b border-border"
                 />
@@ -500,7 +500,7 @@ const CustomerDashboard = ({ user, onLogout, theme, onToggleTheme }) => {
                   data-testid={`cart-item-${item.id}`}
                 >
                   <ProductImage
-                    src={item.product_image}
+                    src={item.product_image_url || item.product_image}
                     alt={item.product_name}
                     className="w-16 h-16 rounded-md object-cover border border-border shrink-0"
                   />

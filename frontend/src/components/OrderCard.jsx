@@ -6,6 +6,7 @@ import { Button } from './ui/button';
 
 const STATUS_BADGE = {
   pending: 'bg-muted text-foreground',
+  confirmed: 'bg-muted text-foreground',
   paid: 'bg-muted text-foreground',
   shipped: 'bg-muted text-foreground',
   delivered: 'bg-primary text-primary-foreground',
@@ -14,6 +15,7 @@ const STATUS_BADGE = {
 
 const STEP_INDEX = {
   pending: 1,
+  confirmed: 1,
   paid: 1,
   shipped: 2,
   delivered: 3,
@@ -153,7 +155,7 @@ export const OrderCard = ({
 
         {canUpdateStatus && onUpdateStatus && !isCancelled && order.status !== 'delivered' && (
           <div className="flex items-center gap-2">
-            {(order.status === 'pending' || order.status === 'paid') && (
+            {(order.status === 'pending' || order.status === 'confirmed' || order.status === 'paid') && (
               <Button
                 type="button"
                 size="sm"
