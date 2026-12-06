@@ -9,12 +9,13 @@ import {
   CreditCard,
   CheckCircle2,
   Trash2,
+  Sparkles,
+  DollarSign,
 } from 'lucide-react';
 import api from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select,
   SelectContent,
@@ -22,11 +23,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import Navbar from '@/components/Navbar';
+import AppShell from '@/components/AppShell';
 import ProductImage from '@/components/ProductImage';
 import OrderCard from '@/components/OrderCard';
 
 const CustomerDashboard = ({ user, onLogout }) => {
+  const [activeTab, setActiveTab] = useState('products');
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [cart, setCart] = useState([]);
@@ -98,11 +100,11 @@ const CustomerDashboard = ({ user, onLogout }) => {
     }
 
     if (sessionId) {
-      toast.info('Verifying payment');
+      toast.info('Verifying payment...');
       let attempts = 0;
       const pollStatus = async () => {
         if (attempts >= 5) {
-          toast.error('Payment verification timed out. Check My orders.');
+          toast.error('Payment verification timed out. Check My Orders.');
           window.history.replaceState({}, document.title, window.location.pathname);
           return;
         }
@@ -202,6 +204,7 @@ const CustomerDashboard = ({ user, onLogout }) => {
       );
       setCart([]);
       setShowCart(false);
+      setActiveTab('orders');
       await Promise.all([fetchOrders(), fetchProducts()]);
     } catch (error) {
       toast.error(error.response?.data?.detail || 'Checkout failed');
@@ -235,241 +238,344 @@ const CustomerDashboard = ({ user, onLogout }) => {
     .filter((o) => o.status !== 'cancelled')
     .reduce((sum, order) => sum + order.total_amount, 0);
 
+  const navItems = [
+    { id: 'products', label: 'Marketplace', icon: Package, count: filteredProducts.length, testId: 'products-tab' },
+    { id: 'orders', label: 'My Orders', icon: ShoppingBag, count: orders.length, testId: 'orders-tab' },
+  ];
+
   return (
-    <div className="min-h-screen">
-      <Navbar
-        user={user}
-        onLogout={onLogout}
-        cartCount={totalCartUnits}
-        onOpenCart={() => setShowCart(true)}
-      />
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        <div>
-          <h1 className="text-xl font-semibold text-zinc-100" data-testid="customer-dashboard-title">
-            Marketplace
-          </h1>
-          <p className="text-xs text-zinc-400 mt-0.5">
-            Local and regional retailer listings
-          </p>
-        </div>
-
-        {/* Summary Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="surface-panel p-4">
-            <span className="text-xs font-medium text-zinc-400 block">Orders placed</span>
-            <p className="text-2xl font-semibold text-zinc-100 tabular-nums mt-1" data-testid="total-orders-count">
+    <AppShell
+      user={user}
+      onLogout={onLogout}
+      navItems={navItems}
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      title="Marketplace"
+      subtitle={`Browse local and regional merchants · Active region: ${selectedCity === 'all' ? 'All Cities' : selectedCity}`}
+      cartCount={totalCartUnits}
+      onOpenCart={() => setShowCart(true)}
+    >
+      {/* KPI Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4" data-testid="customer-dashboard-title">
+        <div className="surface-panel p-5 flex items-center justify-between">
+          <div>
+            <p className="text-xs text-slate-400">Orders Placed</p>
+            <p className="text-2xl font-bold text-white tabular-nums mt-1" data-testid="total-orders-count">
               {orders.length}
             </p>
           </div>
-          <div className="surface-panel p-4">
-            <span className="text-xs font-medium text-zinc-400 block">Total spent</span>
-            <p className="text-2xl font-semibold text-emerald-400 tabular-nums mt-1" data-testid="total-spent">
-              ${totalSpent.toFixed(2)}
-            </p>
-          </div>
-          <div className="surface-panel p-4">
-            <span className="text-xs font-medium text-zinc-400 block">Cart subtotal</span>
-            <p className="text-2xl font-semibold text-zinc-100 tabular-nums mt-1" data-testid="cart-items-count">
-              ${cartTotal.toFixed(2)}
-            </p>
+          <div className="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/25 flex items-center justify-center">
+            <ShoppingBag className="w-5 h-5 text-blue-400" />
           </div>
         </div>
 
-        {/* Tabs */}
-        <Tabs defaultValue="products" className="space-y-4">
-          <TabsList className="surface-panel p-1 inline-flex">
-            <TabsTrigger value="products" data-testid="products-tab">
-              <Package className="w-4 h-4 mr-2" />
-              Browse products ({filteredProducts.length})
-            </TabsTrigger>
-            <TabsTrigger value="orders" data-testid="orders-tab">
-              <ShoppingBag className="w-4 h-4 mr-2" />
-              My orders ({orders.length})
-            </TabsTrigger>
-          </TabsList>
+        <div className="surface-panel p-5 flex items-center justify-between">
+          <div>
+            <p className="text-xs text-slate-400">Total Spent</p>
+            <p className="text-2xl font-bold text-emerald-400 tabular-nums mt-1" data-testid="total-spent">
+              ${totalSpent.toFixed(2)}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center">
+            <DollarSign className="w-5 h-5 text-emerald-400" />
+          </div>
+        </div>
 
-          <TabsContent value="products">
-            <div className="surface-panel p-6 space-y-6">
-              {/* Search & Filters */}
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="relative flex-1 min-w-[220px]">
-                  <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <Input
-                    type="text"
-                    placeholder="Search products or retailers"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    data-testid="search-input"
-                    className="bg-zinc-900 border-zinc-800 pl-9 h-9"
-                  />
-                </div>
+        <div className="surface-panel p-5 flex items-center justify-between">
+          <div>
+            <p className="text-xs text-slate-400">Cart Subtotal</p>
+            <p className="text-2xl font-bold text-sky-400 tabular-nums mt-1" data-testid="cart-items-count">
+              ${cartTotal.toFixed(2)}
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/25 flex items-center justify-center">
+            <ShoppingCart className="w-5 h-5 text-sky-400" />
+          </div>
+        </div>
+      </div>
 
-                <div className="w-36 shrink-0">
-                  <Select value={selectedCity} onValueChange={setSelectedCity}>
-                    <SelectTrigger data-testid="city-filter" className="bg-zinc-900 border-zinc-800 h-9">
-                      <SelectValue placeholder="City" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All cities</SelectItem>
-                      {cities.map((city) => (
-                        <SelectItem key={city} value={city} data-testid={`city-option-${city}`}>
-                          {city}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="w-44 shrink-0">
-                  <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                    <SelectTrigger data-testid="category-filter" className="bg-zinc-900 border-zinc-800 h-9">
-                      <SelectValue placeholder="Category" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All categories</SelectItem>
-                      {categories.map((cat) => (
-                        <SelectItem key={cat} value={cat} data-testid={`category-option-${cat}`}>
-                          {cat}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <Input
-                    type="number"
-                    placeholder="Min $"
-                    value={minPrice}
-                    onChange={(e) => setMinPrice(e.target.value)}
-                    data-testid="min-price-input"
-                    className="bg-zinc-900 border-zinc-800 h-9 w-24"
-                    min="0"
-                  />
-                  <Input
-                    type="number"
-                    placeholder="Max $"
-                    value={maxPrice}
-                    onChange={(e) => setMaxPrice(e.target.value)}
-                    data-testid="max-price-input"
-                    className="bg-zinc-900 border-zinc-800 h-9 w-24"
-                    min="0"
-                  />
-                </div>
-
-                <Button
-                  variant="outline"
-                  className="h-9 border-zinc-800 bg-zinc-900 hover:bg-zinc-800 font-medium shrink-0 transition-colors duration-150"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setMinPrice('');
-                    setMaxPrice('');
-                    setSelectedCity('all');
-                    setSelectedCategory('all');
-                  }}
-                  data-testid="clear-filters-button"
-                >
-                  Reset filters
-                </Button>
+      {activeTab === 'products' ? (
+        <div className="space-y-6">
+          {/* Featured Storefront Banner */}
+          <div className="surface-panel p-6 bg-dot-grid relative overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-300 text-xs font-medium">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Regional Storefronts
+                </span>
+                <h2 className="text-2xl font-bold text-white">
+                  {selectedCity === 'all'
+                    ? 'Discover products across all cities'
+                    : `In-stock near ${selectedCity}`}
+                </h2>
+                <p className="text-sm text-slate-400">
+                  Switch cities or categories below to compare retailer inventory in real time.
+                </p>
               </div>
 
-              <div className="text-xs text-zinc-400">
+              {/* City Quick Switcher Pills */}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedCity('all')}
+                  className={`px-3 py-1.5 rounded-full text-xs font-medium border transition ${
+                    selectedCity === 'all'
+                      ? 'bg-blue-600 border-blue-500 text-white'
+                      : 'bg-white/[0.04] border-white/10 text-slate-300 hover:bg-white/[0.08]'
+                  }`}
+                >
+                  All Cities
+                </button>
+                {cities.map((city) => (
+                  <button
+                    key={city}
+                    type="button"
+                    onClick={() => setSelectedCity(city)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-medium border transition flex items-center gap-1.5 ${
+                      selectedCity.toLowerCase() === city.toLowerCase()
+                        ? 'bg-blue-600 border-blue-500 text-white'
+                        : 'bg-white/[0.04] border-white/10 text-slate-300 hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    <MapPin className="w-3 h-3" />
+                    {city}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Category Quick Chips */}
+            {categories.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 mt-5 pt-4 border-t border-white/[0.08]">
+                <span className="text-xs text-slate-400 mr-1">Categories:</span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory('all')}
+                  className={`px-3 py-1 rounded-lg text-xs font-medium transition ${
+                    selectedCategory === 'all'
+                      ? 'bg-white/15 text-white border border-white/20'
+                      : 'bg-white/[0.03] text-slate-400 hover:text-white border border-white/[0.06]'
+                  }`}
+                >
+                  All
+                </button>
+                {categories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-3 py-1 rounded-lg text-xs font-medium transition ${
+                      selectedCategory === cat
+                        ? 'bg-white/15 text-white border border-white/20'
+                        : 'bg-white/[0.03] text-slate-400 hover:text-white border border-white/[0.06]'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Search & Detailed Filters + Product Grid */}
+          <div className="surface-panel p-6 space-y-6">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative flex-1 min-w-[220px]">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Input
+                  type="text"
+                  placeholder="Search products or retailers..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  data-testid="search-input"
+                  className="bg-black/30 border-white/10 pl-9 h-10"
+                />
+              </div>
+
+              <div className="w-36 shrink-0">
+                <Select value={selectedCity} onValueChange={setSelectedCity}>
+                  <SelectTrigger data-testid="city-filter" className="bg-black/30 border-white/10 h-10">
+                    <SelectValue placeholder="City" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Cities</SelectItem>
+                    {cities.map((city) => (
+                      <SelectItem key={city} value={city} data-testid={`city-option-${city}`}>
+                        {city}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="w-44 shrink-0">
+                <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                  <SelectTrigger data-testid="category-filter" className="bg-black/30 border-white/10 h-10">
+                    <SelectValue placeholder="Category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Categories</SelectItem>
+                    {categories.map((cat) => (
+                      <SelectItem key={cat} value={cat} data-testid={`category-option-${cat}`}>
+                        {cat}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <Input
+                  type="number"
+                  placeholder="Min $"
+                  value={minPrice}
+                  onChange={(e) => setMinPrice(e.target.value)}
+                  data-testid="min-price-input"
+                  className="bg-black/30 border-white/10 h-10 w-24"
+                  min="0"
+                />
+                <Input
+                  type="number"
+                  placeholder="Max $"
+                  value={maxPrice}
+                  onChange={(e) => setMaxPrice(e.target.value)}
+                  data-testid="max-price-input"
+                  className="bg-black/30 border-white/10 h-10 w-24"
+                  min="0"
+                />
+              </div>
+
+              <Button
+                variant="outline"
+                className="h-10 border-white/10 bg-white/[0.03] hover:bg-white/[0.08] shrink-0"
+                onClick={() => {
+                  setSearchQuery('');
+                  setMinPrice('');
+                  setMaxPrice('');
+                  setSelectedCity('all');
+                  setSelectedCategory('all');
+                }}
+                data-testid="clear-filters-button"
+              >
+                Reset
+              </Button>
+            </div>
+
+            <div className="flex items-center justify-between text-xs text-slate-400">
+              <span>
                 Showing{' '}
-                <span className="text-zinc-200 font-medium tabular-nums" data-testid="products-count">
+                <span className="text-white font-semibold tabular-nums" data-testid="products-count">
                   {filteredProducts.length}
                 </span>{' '}
-                products
-              </div>
+                available products
+              </span>
+            </div>
 
-              {/* Product Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="products-grid">
-                {filteredProducts.map((product) => (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" data-testid="products-grid">
+              {filteredProducts.map((product) => {
+                const inCart = cart.find((c) => c.id === product.id);
+                return (
                   <div
                     key={product.id}
-                    className="product-tile p-4 flex flex-col justify-between gap-4"
+                    className="product-tile group overflow-hidden flex flex-col justify-between"
                     data-testid={`product-card-${product.id}`}
                   >
                     <div>
-                      <ProductImage src={product.product_image_url} alt={product.product_name} className="w-full aspect-[16/10] object-cover rounded-md mb-3" />
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="text-sm font-semibold text-zinc-100 leading-snug">
-                          {product.product_name}
-                        </h3>
-                        <span className="px-2 py-0.5 bg-zinc-900 border border-zinc-800 text-zinc-400 rounded-md text-xs shrink-0">
+                      <div className="relative overflow-hidden bg-slate-900">
+                        <ProductImage
+                          src={product.product_image_url}
+                          alt={product.product_name}
+                          className="w-full aspect-[16/10] object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                        <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-xs font-medium text-white">
                           {product.product_category}
                         </span>
+                        {inCart && (
+                          <span className="absolute top-3 right-3 px-2.5 py-0.5 rounded-full bg-blue-600 text-xs font-semibold text-white shadow">
+                            In cart ({inCart.quantity})
+                          </span>
+                        )}
                       </div>
-                      <p className="text-zinc-400 text-xs mt-1.5 line-clamp-2 leading-relaxed">
-                        {product.product_description}
-                      </p>
-                      <p className="text-zinc-400 text-xs mt-2 flex items-center gap-1.5">
-                        <MapPin className="w-3.5 h-3.5 text-zinc-500" />
-                        {product.retailer_name} · {product.retailer_city}
-                      </p>
+
+                      <div className="p-4 space-y-1.5">
+                        <h3 className="text-base font-semibold text-white leading-snug">
+                          {product.product_name}
+                        </h3>
+                        <p className="text-slate-400 text-xs line-clamp-2 leading-relaxed">
+                          {product.product_description}
+                        </p>
+                        <p className="text-slate-300 text-xs pt-1 flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-blue-400" />
+                          {product.retailer_name} · {product.retailer_city}
+                        </p>
+                      </div>
                     </div>
 
-                    <div className="space-y-3 pt-3 border-t border-zinc-800">
+                    <div className="px-4 pb-4 pt-3 border-t border-white/[0.06] space-y-3">
                       <div className="flex justify-between items-center">
-                        <span className="text-lg font-semibold text-zinc-100 tabular-nums">
+                        <span className="text-xl font-bold text-white tabular-nums">
                           ${Number(product.customer_price).toFixed(2)}
                         </span>
-                        <span className="text-xs text-zinc-400 tabular-nums">In stock: {product.stock}</span>
+                        <span className="text-xs font-medium text-emerald-400 tabular-nums">
+                          {product.stock} in stock
+                        </span>
                       </div>
                       <Button
-                        className="w-full h-9 bg-blue-600 hover:bg-blue-500 text-white font-medium transition-colors duration-150"
+                        className="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium"
                         onClick={() => addToCart(product)}
                         disabled={product.stock === 0}
                         data-testid={`add-to-cart-${product.id}`}
                       >
                         <ShoppingCart className="w-4 h-4 mr-2" />
-                        Add to cart
+                        {inCart ? `Add Another (${inCart.quantity} in cart)` : 'Add to Cart'}
                       </Button>
                     </div>
                   </div>
-                ))}
-              </div>
-
-              {filteredProducts.length === 0 && (
-                <div className="text-center py-12" data-testid="no-products-message">
-                  <Package className="w-8 h-8 mx-auto text-zinc-600 mb-2" />
-                  <p className="text-zinc-400 text-sm">No products match the selected filters.</p>
-                </div>
-              )}
+                );
+              })}
             </div>
-          </TabsContent>
 
-          <TabsContent value="orders">
-            <div className="surface-panel p-6 space-y-4">
-              <h2 className="text-base font-semibold text-zinc-100">Order history</h2>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" data-testid="orders-list">
-                {orders.map((order) => (
-                  <OrderCard
-                    key={order.id}
-                    order={order}
-                    partyLabel="Retailer"
-                    partyName={order.seller_name}
-                  />
-                ))}
+            {filteredProducts.length === 0 && (
+              <div className="text-center py-12" data-testid="no-products-message">
+                <Package className="w-10 h-10 mx-auto text-slate-600 mb-3" />
+                <p className="text-slate-400 text-sm">No products match the selected filters.</p>
               </div>
-              {orders.length === 0 && (
-                <div className="text-center py-12" data-testid="no-orders-message">
-                  <ShoppingBag className="w-8 h-8 mx-auto text-zinc-600 mb-2" />
-                  <p className="text-zinc-400 text-sm">No orders placed yet.</p>
-                </div>
-              )}
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="surface-panel p-6 space-y-4">
+          <div>
+            <h2 className="text-lg font-semibold text-white">Order History &amp; Tracking</h2>
+            <p className="text-xs text-slate-400">Live fulfillment timeline and verifiable receipts</p>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" data-testid="orders-list">
+            {orders.map((order) => (
+              <OrderCard
+                key={order.id}
+                order={order}
+                partyLabel="Retailer"
+                partyName={order.seller_name}
+              />
+            ))}
+          </div>
+          {orders.length === 0 && (
+            <div className="text-center py-12" data-testid="no-orders-message">
+              <ShoppingBag className="w-10 h-10 mx-auto text-slate-600 mb-3" />
+              <p className="text-slate-400 text-sm">No orders placed yet.</p>
             </div>
-          </TabsContent>
-        </Tabs>
-      </main>
+          )}
+        </div>
+      )}
 
       {/* Cart & Dual-Mode Checkout Dialog */}
       <Dialog open={showCart} onOpenChange={setShowCart}>
-        <DialogContent className="bg-[#111113] border-zinc-800 max-w-2xl" data-testid="cart-dialog">
+        <DialogContent className="bg-[#0d121e] border-white/10 max-w-2xl" data-testid="cart-dialog">
           <DialogHeader>
-            <DialogTitle className="text-zinc-100 text-base font-semibold flex items-center gap-2">
-              <ShoppingCart className="w-4 h-4 text-zinc-300" />
-              Shopping cart
+            <DialogTitle className="text-white text-lg flex items-center gap-2">
+              <ShoppingCart className="w-5 h-5 text-blue-400" />
+              Shopping Cart ({totalCartUnits} items)
             </DialogTitle>
           </DialogHeader>
 
@@ -477,36 +583,37 @@ const CustomerDashboard = ({ user, onLogout }) => {
             {cart.map((item) => (
               <div
                 key={item.id}
-                className="flex gap-4 p-3 bg-zinc-900 border border-zinc-800 rounded-md items-center"
+                className="flex gap-4 p-3.5 bg-black/30 border border-white/10 rounded-xl items-center"
                 data-testid={`cart-item-${item.id}`}
               >
                 <ProductImage
                   src={item.product_image_url}
                   alt={item.product_name}
-                  className="w-16 h-16 object-cover rounded-md shrink-0"
+                  className="w-16 h-16 object-cover rounded-lg shrink-0"
                 />
                 <div className="flex-1 min-w-0">
-                  <h4 className="text-zinc-100 text-sm font-medium truncate">{item.product_name}</h4>
-                  <p className="text-zinc-400 text-xs">
+                  <h4 className="text-white text-sm font-semibold truncate">{item.product_name}</h4>
+                  <p className="text-slate-400 text-xs">
                     {item.retailer_name} ({item.retailer_city})
                   </p>
-                  <p className="text-zinc-200 font-mono tabular-nums text-sm font-medium mt-0.5">
-                    ${Number(item.customer_price).toFixed(2)}
+                  <p className="text-emerald-400 font-mono tabular-nums text-xs font-semibold mt-1">
+                    ${Number(item.customer_price).toFixed(2)} each · Subtotal: $
+                    {(Number(item.customer_price) * item.quantity).toFixed(2)}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-8 border-zinc-800 bg-zinc-950"
+                    className="h-8 border-white/10"
                     onClick={() => updateCartQuantity(item.id, item.quantity - 1)}
                     data-testid={`decrease-quantity-${item.id}`}
                   >
                     -
                   </Button>
                   <span
-                    className="text-zinc-100 font-mono tabular-nums w-7 text-center text-sm"
+                    className="text-white font-mono tabular-nums w-7 text-center text-sm"
                     data-testid={`cart-quantity-${item.id}`}
                   >
                     {item.quantity}
@@ -514,7 +621,7 @@ const CustomerDashboard = ({ user, onLogout }) => {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-8 border-zinc-800 bg-zinc-950"
+                    className="h-8 border-white/10"
                     onClick={() => updateCartQuantity(item.id, item.quantity + 1)}
                     disabled={item.quantity >= item.stock}
                     data-testid={`increase-quantity-${item.id}`}
@@ -524,7 +631,7 @@ const CustomerDashboard = ({ user, onLogout }) => {
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-8 text-zinc-400 hover:text-rose-300"
+                    className="h-8 text-rose-400 hover:text-rose-300"
                     onClick={() => removeFromCart(item.id)}
                     data-testid={`remove-from-cart-${item.id}`}
                   >
@@ -537,38 +644,48 @@ const CustomerDashboard = ({ user, onLogout }) => {
 
           {cart.length === 0 ? (
             <div className="text-center py-8" data-testid="empty-cart-message">
-              <ShoppingCart className="w-8 h-8 mx-auto text-zinc-600 mb-2" />
-              <p className="text-zinc-400 text-sm">Your cart is empty.</p>
+              <ShoppingCart className="w-10 h-10 mx-auto text-slate-600 mb-3" />
+              <p className="text-slate-400 text-sm">Your cart is empty.</p>
             </div>
           ) : (
-            <div className="border-t border-zinc-800 pt-4 space-y-4">
+            <div className="border-t border-white/10 pt-4 space-y-4">
               {uniqueRetailersInCart > 1 && (
-                <p className="text-xs text-zinc-300 bg-zinc-900 border border-zinc-800 rounded-md p-2.5">
-                  Multi-retailer cart: checkout will split into {uniqueRetailersInCart} fulfillment
-                  orders.
+                <p className="text-xs text-sky-300 bg-sky-500/10 border border-sky-500/20 rounded-lg p-2.5">
+                  Multi-retailer cart: checkout will automatically split into{' '}
+                  {uniqueRetailersInCart} separate fulfillment orders.
                 </p>
               )}
 
-              <div className="flex justify-between items-center">
-                <span className="text-zinc-300 font-medium text-sm">Order total</span>
-                <span className="text-xl font-semibold text-zinc-100 tabular-nums" data-testid="cart-total">
-                  ${cartTotal.toFixed(2)}
-                </span>
+              <div className="rounded-xl bg-black/25 border border-white/[0.07] p-3.5 space-y-2 text-sm">
+                <div className="flex justify-between text-slate-400">
+                  <span>Items ({totalCartUnits})</span>
+                  <span className="font-mono tabular-nums">${cartTotal.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-slate-400">
+                  <span>Fulfillment</span>
+                  <span className="text-emerald-400">Free regional delivery</span>
+                </div>
+                <div className="flex justify-between items-center pt-2 border-t border-white/10">
+                  <span className="text-white font-semibold">Order Total</span>
+                  <span className="text-2xl font-bold text-white tabular-nums" data-testid="cart-total">
+                    ${cartTotal.toFixed(2)}
+                  </span>
+                </div>
               </div>
 
               <div className="grid sm:grid-cols-2 gap-3">
                 <Button
                   onClick={() => handleInstantCheckout('pqc_mock')}
                   disabled={checkingOut}
-                  className="bg-blue-600 hover:bg-blue-500 text-white font-medium transition-colors duration-150"
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white h-10 font-semibold"
                   data-testid="checkout-button"
                 >
                   <CheckCircle2 className="w-4 h-4 mr-2" />
-                  {checkingOut ? 'Processing...' : 'Instant checkout'}
+                  {checkingOut ? 'Processing...' : 'Instant Checkout'}
                 </Button>
                 <Button
                   variant="outline"
-                  className="border-zinc-800 bg-zinc-900 hover:bg-zinc-800 font-medium transition-colors duration-150"
+                  className="border-white/10 bg-white/[0.03] hover:bg-white/[0.08] h-10 font-semibold"
                   onClick={handleStripeCheckout}
                   disabled={checkingOut}
                   data-testid="stripe-checkout-button"
@@ -581,7 +698,7 @@ const CustomerDashboard = ({ user, onLogout }) => {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </AppShell>
   );
 };
 
