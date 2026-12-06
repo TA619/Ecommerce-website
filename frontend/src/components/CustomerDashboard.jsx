@@ -292,8 +292,8 @@ const CustomerDashboard = ({ user, onLogout }) => {
           <TabsContent value="products">
             <div className="surface-panel p-6 space-y-6">
               {/* Search & Filters */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                <div className="relative md:col-span-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="relative flex-1 min-w-[220px]">
                   <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <Input
                     type="text"
@@ -305,7 +305,7 @@ const CustomerDashboard = ({ user, onLogout }) => {
                   />
                 </div>
 
-                <div className="md:col-span-2">
+                <div className="w-36 shrink-0">
                   <Select value={selectedCity} onValueChange={setSelectedCity}>
                     <SelectTrigger data-testid="city-filter" className="bg-zinc-900 border-zinc-800 h-9">
                       <SelectValue placeholder="City" />
@@ -321,7 +321,7 @@ const CustomerDashboard = ({ user, onLogout }) => {
                   </Select>
                 </div>
 
-                <div className="md:col-span-2">
+                <div className="w-44 shrink-0">
                   <Select value={selectedCategory} onValueChange={setSelectedCategory}>
                     <SelectTrigger data-testid="category-filter" className="bg-zinc-900 border-zinc-800 h-9">
                       <SelectValue placeholder="Category" />
@@ -337,14 +337,14 @@ const CustomerDashboard = ({ user, onLogout }) => {
                   </Select>
                 </div>
 
-                <div className="md:col-span-2 flex gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   <Input
                     type="number"
                     placeholder="Min $"
                     value={minPrice}
                     onChange={(e) => setMinPrice(e.target.value)}
                     data-testid="min-price-input"
-                    className="bg-zinc-900 border-zinc-800 h-9"
+                    className="bg-zinc-900 border-zinc-800 h-9 w-24"
                     min="0"
                   />
                   <Input
@@ -353,27 +353,25 @@ const CustomerDashboard = ({ user, onLogout }) => {
                     value={maxPrice}
                     onChange={(e) => setMaxPrice(e.target.value)}
                     data-testid="max-price-input"
-                    className="bg-zinc-900 border-zinc-800 h-9"
+                    className="bg-zinc-900 border-zinc-800 h-9 w-24"
                     min="0"
                   />
                 </div>
 
-                <div className="md:col-span-2 flex">
-                  <Button
-                    variant="outline"
-                    className="w-full h-9 border-zinc-800 bg-zinc-900 hover:bg-zinc-800 font-medium transition-colors duration-150"
-                    onClick={() => {
-                      setSearchQuery('');
-                      setMinPrice('');
-                      setMaxPrice('');
-                      setSelectedCity('all');
-                      setSelectedCategory('all');
-                    }}
-                    data-testid="clear-filters-button"
-                  >
-                    Reset filters
-                  </Button>
-                </div>
+                <Button
+                  variant="outline"
+                  className="h-9 border-zinc-800 bg-zinc-900 hover:bg-zinc-800 font-medium shrink-0 transition-colors duration-150"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setMinPrice('');
+                    setMaxPrice('');
+                    setSelectedCity('all');
+                    setSelectedCategory('all');
+                  }}
+                  data-testid="clear-filters-button"
+                >
+                  Reset filters
+                </Button>
               </div>
 
               <div className="text-xs text-zinc-400">
