@@ -3,13 +3,11 @@ import { toast } from 'sonner';
 import {
   ShoppingBag,
   Package,
-  MapPin,
   Search,
   CreditCard,
   CheckCircle2,
   Trash2,
   X,
-  ArrowUpRight,
 } from 'lucide-react';
 import api from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -25,7 +23,7 @@ import AppShell from '@/components/AppShell';
 import ProductImage from '@/components/ProductImage';
 import OrderCard from '@/components/OrderCard';
 
-const CustomerDashboard = ({ user, onLogout }) => {
+const CustomerDashboard = ({ user, onLogout, theme, onToggleTheme }) => {
   const [activeTab, setActiveTab] = useState('products');
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
@@ -237,8 +235,8 @@ const CustomerDashboard = ({ user, onLogout }) => {
     .reduce((sum, order) => sum + order.total_amount, 0);
 
   const navItems = [
-    { id: 'products', label: 'Marketplace', icon: Package, count: filteredProducts.length, testId: 'products-tab' },
-    { id: 'orders', label: 'My Orders', icon: ShoppingBag, count: orders.length, testId: 'orders-tab' },
+    { id: 'products', label: 'Storefront', icon: Package, count: filteredProducts.length, testId: 'products-tab' },
+    { id: 'orders', label: 'Orders', icon: ShoppingBag, count: orders.length, testId: 'orders-tab' },
   ];
 
   return (
@@ -249,148 +247,63 @@ const CustomerDashboard = ({ user, onLogout }) => {
       activeTab={activeTab}
       onTabChange={setActiveTab}
       title="Marketplace"
-      subtitle={`Verified local merchants · ${selectedCity === 'all' ? 'All Cities' : selectedCity}`}
+      subtitle={selectedCity === 'all' ? 'All cities' : `${selectedCity} local catalog`}
       cartCount={totalCartUnits}
       onOpenCart={() => setShowCart(true)}
+      theme={theme}
+      onToggleTheme={onToggleTheme}
     >
-      {/* Unified Hairline Metric Bar */}
       <div
-        className="metric-strip grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#EAE7E0]"
+        className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border border border-border rounded-xl bg-card mb-8"
         data-testid="customer-dashboard-title"
       >
-        <div className="p-5 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-zinc-500">Orders Placed</p>
-            <p className="text-2xl font-bold text-zinc-950 tabular-nums mt-1" data-testid="total-orders-count">
-              {orders.length}
-            </p>
-          </div>
-          <ShoppingBag className="w-5 h-5 text-zinc-400" />
+        <div className="p-5">
+          <p className="text-xs text-muted-foreground">Orders Placed</p>
+          <p className="text-2xl font-semibold text-foreground tabular-nums mt-1" data-testid="total-orders-count">
+            {orders.length}
+          </p>
         </div>
-        <div className="p-5 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-zinc-500">Total Spent</p>
-            <p className="text-2xl font-bold text-emerald-700 tabular-nums mt-1" data-testid="total-spent">
-              ${totalSpent.toFixed(2)}
-            </p>
-          </div>
-          <ArrowUpRight className="w-5 h-5 text-emerald-600" />
-        </div>
-        <div className="p-5 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-zinc-500">Bag Subtotal</p>
-            <p className="text-2xl font-bold text-zinc-950 tabular-nums mt-1" data-testid="cart-items-count">
-              ${cartTotal.toFixed(2)}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowCart(true)}
-            className="text-xs font-semibold text-zinc-900 underline underline-offset-4 hover:text-zinc-600"
+        <div className="p-5">
+          <p className="text-xs text-muted-foreground">Total Spent</p>
+          <p
+            className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums mt-1"
+            data-testid="total-spent"
           >
-            View bag ({totalCartUnits})
-          </button>
+            ${totalSpent.toFixed(2)}
+          </p>
+        </div>
+        <div className="p-5">
+          <p className="text-xs text-muted-foreground">Bag Subtotal</p>
+          <div className="flex items-baseline gap-2 mt-1">
+            <p className="text-2xl font-semibold text-foreground tabular-nums" data-testid="cart-items-count">
+              {totalCartUnits}
+            </p>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              (${cartTotal.toFixed(2)})
+            </span>
+          </div>
         </div>
       </div>
 
       {activeTab === 'products' ? (
         <div className="space-y-6">
-          {/* Editorial Contrast Storefront Banner */}
-          <div className="rounded-2xl bg-[#141518] text-white p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-            <div className="space-y-2 max-w-xl">
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-300">
-                <MapPin className="w-3.5 h-3.5" />
-                {selectedCity === 'all' ? 'All Regional Storefronts' : `Curated in ${selectedCity}`}
-              </span>
-              <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">
-                {selectedCity === 'all'
-                  ? 'Shop verified merchants across every city'
-                  : `Local retail inventory ready in ${selectedCity}`}
-              </h2>
-              <p className="text-sm text-zinc-400">
-                Direct pricing from regional retailers with automatic multi-store cart splitting.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setSelectedCity('all')}
-                className={`px-3.5 py-2 rounded-full text-xs font-medium transition ${
-                  selectedCity === 'all'
-                    ? 'bg-white text-zinc-950'
-                    : 'bg-white/10 text-zinc-200 hover:bg-white/20'
-                }`}
-              >
-                All Cities
-              </button>
-              {cities.map((city) => (
-                <button
-                  key={city}
-                  type="button"
-                  onClick={() => setSelectedCity(city)}
-                  className={`px-3.5 py-2 rounded-full text-xs font-medium transition flex items-center gap-1.5 ${
-                    selectedCity.toLowerCase() === city.toLowerCase()
-                      ? 'bg-white text-zinc-950'
-                      : 'bg-white/10 text-zinc-200 hover:bg-white/20'
-                  }`}
-                >
-                  <MapPin className="w-3 h-3" />
-                  {city}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Category Strip + Borderless Filter Toolbar */}
-          <div className="space-y-4">
-            {categories.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedCategory('all')}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition ${
-                    selectedCategory === 'all'
-                      ? 'bg-zinc-900 border-zinc-900 text-white'
-                      : 'bg-white border-[#E6E4DF] text-zinc-700 hover:border-zinc-400'
-                  }`}
-                >
-                  All Categories
-                </button>
-                {categories.map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition ${
-                      selectedCategory === cat
-                        ? 'bg-zinc-900 border-zinc-900 text-white'
-                        : 'bg-white border-[#E6E4DF] text-zinc-700 hover:border-zinc-400'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="relative flex-1 min-w-[220px]">
-                <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <div className="minimal-card p-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-center">
+              <div className="lg:col-span-4 relative">
+                <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
                 <Input
-                  type="text"
                   placeholder="Search products or merchants..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-8 h-9 text-sm"
                   data-testid="search-input"
-                  className="bg-white border-[#E6E4DF] pl-9 h-10 text-zinc-900"
                 />
               </div>
 
-              <div className="w-36 shrink-0">
+              <div className="lg:col-span-3">
                 <Select value={selectedCity} onValueChange={setSelectedCity}>
-                  <SelectTrigger data-testid="city-filter" className="bg-white border-[#E6E4DF] h-10 text-zinc-900">
-                    <SelectValue placeholder="City" />
+                  <SelectTrigger data-testid="city-filter" className="h-9 text-sm">
+                    <SelectValue placeholder="All Cities" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Cities</SelectItem>
@@ -403,10 +316,10 @@ const CustomerDashboard = ({ user, onLogout }) => {
                 </Select>
               </div>
 
-              <div className="w-44 shrink-0">
+              <div className="lg:col-span-2">
                 <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                  <SelectTrigger data-testid="category-filter" className="bg-white border-[#E6E4DF] h-10 text-zinc-900">
-                    <SelectValue placeholder="Category" />
+                  <SelectTrigger data-testid="category-filter" className="h-9 text-sm">
+                    <SelectValue placeholder="All Categories" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Categories</SelectItem>
@@ -419,170 +332,161 @@ const CustomerDashboard = ({ user, onLogout }) => {
                 </Select>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="lg:col-span-2 flex gap-2">
                 <Input
                   type="number"
                   placeholder="Min $"
                   value={minPrice}
                   onChange={(e) => setMinPrice(e.target.value)}
+                  className="h-9 text-sm"
                   data-testid="min-price-input"
-                  className="bg-white border-[#E6E4DF] h-10 w-24 text-zinc-900"
-                  min="0"
                 />
                 <Input
                   type="number"
                   placeholder="Max $"
                   value={maxPrice}
                   onChange={(e) => setMaxPrice(e.target.value)}
+                  className="h-9 text-sm"
                   data-testid="max-price-input"
-                  className="bg-white border-[#E6E4DF] h-10 w-24 text-zinc-900"
-                  min="0"
                 />
               </div>
 
-              <Button
-                variant="outline"
-                className="h-10 border-[#E6E4DF] bg-white hover:bg-[#EFECE6] text-zinc-700 shrink-0"
-                onClick={() => {
-                  setSearchQuery('');
-                  setMinPrice('');
-                  setMaxPrice('');
-                  setSelectedCity('all');
-                  setSelectedCategory('all');
-                }}
-                data-testid="clear-filters-button"
-              >
-                Reset
-              </Button>
+              <div className="lg:col-span-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setSelectedCity('all');
+                    setSelectedCategory('all');
+                    setSearchQuery('');
+                    setMinPrice('');
+                    setMaxPrice('');
+                  }}
+                  className="w-full h-9 text-xs text-muted-foreground hover:text-foreground"
+                  data-testid="clear-filters-button"
+                >
+                  Reset
+                </Button>
+              </div>
             </div>
           </div>
 
-          <div className="text-xs text-zinc-500">
-            Showing{' '}
-            <span className="text-zinc-900 font-semibold tabular-nums" data-testid="products-count">
-              {filteredProducts.length}
-            </span>{' '}
-            available products
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <p>
+              <span className="font-medium text-foreground tabular-nums" data-testid="products-count">
+                {filteredProducts.length}
+              </span>{' '}
+              items available
+            </p>
           </div>
 
-          {/* Borderless Gallery Grid directly on Alabaster Canvas */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" data-testid="products-grid">
-            {filteredProducts.map((product) => {
-              const inCart = cart.find((c) => c.id === product.id);
-              return (
-                <div
-                  key={product.id}
-                  className="merch-card group overflow-hidden flex flex-col justify-between"
-                  data-testid={`product-card-${product.id}`}
-                >
-                  <div>
-                    <div className="relative overflow-hidden bg-[#EFECE6]">
-                      <ProductImage
-                        src={product.product_image_url}
-                        alt={product.product_name}
-                        className="w-full aspect-[4/3] object-cover transition-transform duration-300 group-hover:scale-105"
-                      />
-                      <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-white/90 backdrop-blur-sm border border-zinc-200 text-xs font-medium text-zinc-800">
-                        {product.product_category}
-                      </span>
-                      {inCart && (
-                        <span className="absolute top-3 right-3 px-2.5 py-0.5 rounded-full bg-zinc-900 text-xs font-semibold text-white shadow">
-                          In bag ({inCart.quantity})
-                        </span>
-                      )}
-                    </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" data-testid="products-grid">
+            {filteredProducts.map((product) => (
+              <div
+                key={product.id}
+                className="minimal-card overflow-hidden flex flex-col"
+                data-testid={`product-card-${product.id}`}
+              >
+                <ProductImage
+                  src={product.product_image}
+                  alt={product.product_name}
+                  className="w-full aspect-[4/3] object-cover border-b border-border"
+                />
 
-                    <div className="p-5 space-y-1.5">
-                      <div className="flex items-start justify-between gap-3">
-                        <h3 className="text-base font-semibold text-zinc-950 leading-snug">
-                          {product.product_name}
-                        </h3>
-                        <span className="text-lg font-bold text-zinc-950 tabular-nums shrink-0">
-                          ${Number(product.customer_price).toFixed(2)}
-                        </span>
-                      </div>
-                      <p className="text-zinc-500 text-xs line-clamp-2 leading-relaxed">
-                        {product.product_description}
-                      </p>
-                      <div className="pt-2 flex items-center justify-between text-xs">
-                        <span className="text-zinc-600 flex items-center gap-1">
-                          <MapPin className="w-3.5 h-3.5 text-zinc-400" />
-                          {product.retailer_name} · {product.retailer_city}
-                        </span>
-                        <span className="text-emerald-700 font-medium tabular-nums">
-                          {product.stock} left
-                        </span>
-                      </div>
-                    </div>
+                <div className="p-4 flex-1 flex flex-col justify-between gap-4">
+                  <div className="space-y-1">
+                    <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                      {product.product_category}
+                    </p>
+                    <h3 className="text-sm font-semibold text-foreground">
+                      {product.product_name}
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      {product.retailer_name} · {product.retailer_city}
+                    </p>
+                    <p className="text-xs text-muted-foreground line-clamp-2 pt-1">
+                      {product.product_description}
+                    </p>
                   </div>
 
-                  <div className="px-5 pb-5">
+                  <div className="space-y-3 pt-2 border-t border-border">
+                    <div className="flex items-baseline justify-between">
+                      <span className="text-lg font-semibold text-foreground tabular-nums">
+                        ${product.customer_price.toFixed(2)}
+                      </span>
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {product.stock} left
+                      </span>
+                    </div>
+
                     <Button
-                      className="w-full h-10 bg-zinc-900 hover:bg-zinc-800 text-white font-medium rounded-lg"
                       onClick={() => addToCart(product)}
                       disabled={product.stock === 0}
+                      size="sm"
+                      className="w-full h-8 text-xs"
                       data-testid={`add-to-cart-${product.id}`}
                     >
-                      <ShoppingBag className="w-4 h-4 mr-2" />
-                      {inCart ? `Add Another (${inCart.quantity} in bag)` : 'Add to Bag'}
+                      {product.stock === 0 ? 'Sold Out' : 'Add to Bag'}
                     </Button>
                   </div>
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
 
           {filteredProducts.length === 0 && (
-            <div className="editorial-card text-center py-12" data-testid="no-products-message">
-              <Package className="w-10 h-10 mx-auto text-zinc-300 mb-3" />
-              <p className="text-zinc-500 text-sm">No products match the selected filters.</p>
+            <div className="minimal-card text-center py-12" data-testid="no-products-message">
+              <p className="text-muted-foreground text-sm">No products match your filters.</p>
             </div>
           )}
         </div>
       ) : (
         <div className="space-y-4">
-          <div>
-            <h2 className="text-lg font-semibold text-zinc-950">Order History &amp; Tracking</h2>
-            <p className="text-xs text-zinc-500">Live fulfillment timeline and verifiable receipts</p>
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-foreground">Order History</h2>
+            <p className="text-xs text-muted-foreground">Verified digital receipts enabled</p>
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" data-testid="orders-list">
             {orders.map((order) => (
               <OrderCard
                 key={order.id}
                 order={order}
-                partyLabel="Retailer"
+                partyLabel="Merchant"
                 partyName={order.seller_name}
               />
             ))}
           </div>
           {orders.length === 0 && (
-            <div className="editorial-card text-center py-12" data-testid="no-orders-message">
-              <ShoppingBag className="w-10 h-10 mx-auto text-zinc-300 mb-3" />
-              <p className="text-zinc-500 text-sm">No orders placed yet.</p>
+            <div className="minimal-card text-center py-12" data-testid="no-orders-message">
+              <p className="text-muted-foreground text-sm">You haven&apos;t placed any orders yet.</p>
             </div>
           )}
         </div>
       )}
 
-      {/* True Slide-Over Right Shopping Bag Drawer */}
       {showCart && (
         <div className="fixed inset-0 z-50 flex justify-end" data-testid="cart-dialog">
           <div
-            className="fixed inset-0 bg-black/40 backdrop-blur-xs"
+            className="fixed inset-0 bg-foreground/20 backdrop-blur-xs"
             onClick={() => setShowCart(false)}
           />
-          <div className="relative z-10 w-full max-w-md bg-white h-full shadow-2xl border-l border-[#E6E4DF] flex flex-col">
-            <div className="h-16 px-6 border-b border-[#EFECE6] flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <ShoppingBag className="w-5 h-5 text-zinc-900" />
-                <h2 className="text-base font-semibold text-zinc-950">
-                  Shopping Bag ({totalCartUnits})
-                </h2>
+          <aside className="relative z-10 w-full max-w-md bg-card text-card-foreground border-l border-border h-full flex flex-col shadow-xl">
+            <div className="px-6 py-4 border-b border-border flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-foreground">Your Bag</h2>
+                <p className="text-xs text-muted-foreground">
+                  {totalCartUnits} item{totalCartUnits !== 1 ? 's' : ''}
+                  {uniqueRetailersInCart > 1
+                    ? ` · Splits into ${uniqueRetailersInCart} shipments`
+                    : ''}
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowCart(false)}
-                className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+                className="p-1.5 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                aria-label="Close bag"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -592,123 +496,112 @@ const CustomerDashboard = ({ user, onLogout }) => {
               {cart.map((item) => (
                 <div
                   key={item.id}
-                  className="flex gap-3.5 p-3 bg-[#FAF9F6] border border-[#EAE7E0] rounded-xl items-center"
+                  className="flex gap-3.5 p-3 rounded-lg border border-border bg-background"
                   data-testid={`cart-item-${item.id}`}
                 >
                   <ProductImage
-                    src={item.product_image_url}
+                    src={item.product_image}
                     alt={item.product_name}
-                    className="w-16 h-16 object-cover rounded-lg shrink-0"
+                    className="w-16 h-16 rounded-md object-cover border border-border shrink-0"
                   />
                   <div className="flex-1 min-w-0">
-                    <h4 className="text-zinc-950 text-sm font-semibold truncate">
+                    <p className="text-sm font-medium text-foreground truncate">
                       {item.product_name}
-                    </h4>
-                    <p className="text-zinc-500 text-xs">
-                      {item.retailer_name} ({item.retailer_city})
                     </p>
-                    <p className="text-zinc-900 font-mono tabular-nums text-xs font-semibold mt-1">
-                      ${(Number(item.customer_price) * item.quantity).toFixed(2)}
+                    <p className="text-xs text-muted-foreground">
+                      {item.retailer_name} · ${item.customer_price.toFixed(2)}
                     </p>
+                    <div className="flex items-center gap-2 mt-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-6 w-6 p-0 text-xs"
+                        onClick={() => updateCartQuantity(item.id, item.quantity - 1)}
+                        data-testid={`decrease-quantity-${item.id}`}
+                      >
+                        -
+                      </Button>
+                      <span
+                        className="text-xs font-medium text-foreground w-5 text-center tabular-nums"
+                        data-testid={`cart-quantity-${item.id}`}
+                      >
+                        {item.quantity}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-6 w-6 p-0 text-xs"
+                        onClick={() => updateCartQuantity(item.id, item.quantity + 1)}
+                        disabled={item.quantity >= item.stock}
+                        data-testid={`increase-quantity-${item.id}`}
+                      >
+                        +
+                      </Button>
+                    </div>
                   </div>
-
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-col items-end justify-between">
                     <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 w-7 p-0 border-zinc-300 bg-white text-zinc-800"
-                      onClick={() => updateCartQuantity(item.id, item.quantity - 1)}
-                      data-testid={`decrease-quantity-${item.id}`}
-                    >
-                      -
-                    </Button>
-                    <span
-                      className="text-zinc-950 font-mono tabular-nums w-6 text-center text-xs font-semibold"
-                      data-testid={`cart-quantity-${item.id}`}
-                    >
-                      {item.quantity}
-                    </span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 w-7 p-0 border-zinc-300 bg-white text-zinc-800"
-                      onClick={() => updateCartQuantity(item.id, item.quantity + 1)}
-                      disabled={item.quantity >= item.stock}
-                      data-testid={`increase-quantity-${item.id}`}
-                    >
-                      +
-                    </Button>
-                    <Button
-                      size="sm"
+                      type="button"
                       variant="ghost"
-                      className="h-7 w-7 p-0 text-zinc-400 hover:text-rose-600"
+                      size="sm"
+                      className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive"
                       onClick={() => removeFromCart(item.id)}
                       data-testid={`remove-from-cart-${item.id}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
+                    <p className="text-sm font-semibold text-foreground tabular-nums">
+                      ${(item.customer_price * item.quantity).toFixed(2)}
+                    </p>
                   </div>
                 </div>
               ))}
 
               {cart.length === 0 && (
                 <div className="text-center py-16" data-testid="empty-cart-message">
-                  <ShoppingBag className="w-10 h-10 mx-auto text-zinc-300 mb-3" />
-                  <p className="text-zinc-500 text-sm">Your bag is empty.</p>
+                  <ShoppingBag className="w-9 h-9 mx-auto text-muted-foreground/40 mb-2" />
+                  <p className="text-muted-foreground text-sm">Your bag is empty</p>
                 </div>
               )}
             </div>
 
             {cart.length > 0 && (
-              <div className="p-6 border-t border-[#EFECE6] bg-[#FAF9F6] space-y-4">
-                {uniqueRetailersInCart > 1 && (
-                  <p className="text-xs text-zinc-700 bg-white border border-[#E6E4DF] rounded-lg p-2.5">
-                    Multi-retailer bag: checkout will split into {uniqueRetailersInCart} separate
-                    fulfillment orders.
-                  </p>
-                )}
-
-                <div className="space-y-1.5 text-sm">
-                  <div className="flex justify-between text-zinc-500">
-                    <span>Items ({totalCartUnits})</span>
-                    <span className="font-mono tabular-nums">${cartTotal.toFixed(2)}</span>
-                  </div>
-                  <div className="flex justify-between text-zinc-500">
-                    <span>Shipping</span>
-                    <span className="text-emerald-700 font-medium">Free</span>
-                  </div>
-                  <div className="flex justify-between items-center pt-2 border-t border-zinc-200">
-                    <span className="text-zinc-950 font-semibold">Total</span>
-                    <span className="text-2xl font-bold text-zinc-950 tabular-nums" data-testid="cart-total">
-                      ${cartTotal.toFixed(2)}
-                    </span>
-                  </div>
+              <div className="p-6 border-t border-border space-y-3 bg-muted/30">
+                <div className="flex justify-between items-baseline">
+                  <span className="text-sm text-muted-foreground">Total</span>
+                  <span
+                    className="text-xl font-semibold text-foreground tabular-nums"
+                    data-testid="cart-total"
+                  >
+                    ${cartTotal.toFixed(2)}
+                  </span>
                 </div>
 
-                <div className="grid gap-2.5">
-                  <Button
-                    onClick={() => handleInstantCheckout('pqc_mock')}
-                    disabled={checkingOut}
-                    className="w-full h-11 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold"
-                    data-testid="checkout-button"
-                  >
-                    <CheckCircle2 className="w-4 h-4 mr-2" />
-                    {checkingOut ? 'Processing...' : 'Instant Checkout'}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="w-full h-10 border-zinc-300 bg-white hover:bg-zinc-100 text-zinc-800 font-medium"
-                    onClick={handleStripeCheckout}
-                    disabled={checkingOut}
-                    data-testid="stripe-checkout-button"
-                  >
-                    <CreditCard className="w-4 h-4 mr-2" />
-                    Pay with Stripe
-                  </Button>
-                </div>
+                <Button
+                  onClick={() => handleInstantCheckout('instant_demo')}
+                  disabled={checkingOut}
+                  className="w-full h-10 text-sm"
+                  data-testid="checkout-button"
+                >
+                  <CheckCircle2 className="w-4 h-4 mr-2" />
+                  {checkingOut ? 'Processing...' : 'Complete Order'}
+                </Button>
+
+                <Button
+                  variant="outline"
+                  onClick={handleStripeCheckout}
+                  disabled={checkingOut}
+                  className="w-full h-9 text-xs"
+                  data-testid="stripe-checkout-button"
+                >
+                  <CreditCard className="w-3.5 h-3.5 mr-2" />
+                  Pay with Card (Stripe)
+                </Button>
               </div>
             )}
-          </div>
+          </aside>
         </div>
       )}
     </AppShell>

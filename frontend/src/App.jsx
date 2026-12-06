@@ -3,6 +3,7 @@ import '@/App.css';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster, toast } from 'sonner';
 import api from '@/lib/api';
+import { useTheme } from '@/lib/theme';
 import AuthPage from '@/components/AuthPage';
 import WholesalerDashboard from '@/components/WholesalerDashboard';
 import RetailerDashboard from '@/components/RetailerDashboard';
@@ -11,6 +12,7 @@ import CustomerDashboard from '@/components/CustomerDashboard';
 function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
     const restoreSession = async () => {
@@ -54,9 +56,9 @@ function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F6F5F2]">
-        <div className="editorial-card px-6 py-4 text-sm text-zinc-700 font-medium">
-          Loading workspace...
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="minimal-card px-5 py-3 text-sm text-muted-foreground">
+          Loading...
         </div>
       </div>
     );
@@ -70,20 +72,28 @@ function App() {
         : '/customer'
     : '/';
 
+  const themeProps = { theme, onToggleTheme: toggleTheme };
+
   return (
     <div className="min-h-screen">
-      <Toaster position="top-right" richColors theme="light" />
+      <Toaster position="top-right" richColors theme={theme} />
       <BrowserRouter>
         <Routes>
           <Route
             path="/"
-            element={user ? <Navigate to={homePath} replace /> : <AuthPage onLogin={handleLogin} />}
+            element={
+              user ? (
+                <Navigate to={homePath} replace />
+              ) : (
+                <AuthPage onLogin={handleLogin} {...themeProps} />
+              )
+            }
           />
           <Route
             path="/wholesaler"
             element={
               user && user.role === 'wholesaler' ? (
-                <WholesalerDashboard user={user} onLogout={handleLogout} />
+                <WholesalerDashboard user={user} onLogout={handleLogout} {...themeProps} />
               ) : (
                 <Navigate to="/" replace />
               )
@@ -93,7 +103,7 @@ function App() {
             path="/retailer"
             element={
               user && user.role === 'retailer' ? (
-                <RetailerDashboard user={user} onLogout={handleLogout} />
+                <RetailerDashboard user={user} onLogout={handleLogout} {...themeProps} />
               ) : (
                 <Navigate to="/" replace />
               )
@@ -103,7 +113,7 @@ function App() {
             path="/customer"
             element={
               user && user.role === 'customer' ? (
-                <CustomerDashboard user={user} onLogout={handleLogout} />
+                <CustomerDashboard user={user} onLogout={handleLogout} {...themeProps} />
               ) : (
                 <Navigate to="/" replace />
               )

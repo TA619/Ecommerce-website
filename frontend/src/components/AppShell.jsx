@@ -1,25 +1,11 @@
-import { LogOut, MapPin, ShoppingBag, Layers } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import React, { useState } from 'react';
+import { LogOut, Menu, Moon, ShoppingBag, Sun, X } from 'lucide-react';
+import { Button } from './ui/button';
 
-const ROLE_META = {
-  wholesaler: {
-    label: 'Wholesale Hub',
-    dot: 'bg-amber-500',
-  },
-  retailer: {
-    label: 'Retail Storefront',
-    dot: 'bg-teal-600',
-  },
-  customer: {
-    label: 'Marketplace',
-    dot: 'bg-emerald-600',
-  },
-};
-
-const AppShell = ({
+export const AppShell = ({
   user,
   onLogout,
-  navItems,
+  navItems = [],
   activeTab,
   onTabChange,
   title,
@@ -27,162 +13,183 @@ const AppShell = ({
   primaryAction,
   cartCount,
   onOpenCart,
+  theme = 'light',
+  onToggleTheme,
   children,
 }) => {
-  const roleMeta = ROLE_META[user.role] || ROLE_META.customer;
-  const initials = (user.name || 'U')
-    .split(' ')
-    .map((p) => p[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  return (
-    <div className="min-h-screen flex bg-[#F6F5F2] text-zinc-900">
-      {/* Crisp Light Sidebar */}
-      <aside className="hidden lg:flex w-64 flex-col border-r border-[#E6E4DF] bg-white sticky top-0 h-screen shrink-0">
-        <div className="h-16 px-5 flex items-center gap-3 border-b border-[#EFECE6]">
-          <div className="w-8 h-8 rounded-lg bg-zinc-900 flex items-center justify-center shrink-0">
-            <Layers className="w-4 h-4 text-white" />
-          </div>
-          <div className="min-w-0">
-            <span className="font-semibold text-zinc-950 text-sm tracking-tight block leading-none">
+  const initials = (user?.name || 'NX')
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join('');
+
+  const handleSelectNav = (id) => {
+    onTabChange?.(id);
+    setMobileNavOpen(false);
+  };
+
+  const sidebarContent = (
+    <div className="flex h-full flex-col justify-between px-3 py-5">
+      <div className="space-y-6">
+        <div className="flex items-center justify-between px-2">
+          <div className="flex items-center gap-2.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-primary" />
+            <span className="font-heading text-sm font-semibold tracking-tight text-foreground">
               NexusChain
             </span>
-            <span className="text-[11px] text-zinc-500 mt-1 flex items-center gap-1.5">
-              <span className={`w-1.5 h-1.5 rounded-full ${roleMeta.dot}`} />
-              {roleMeta.label}
-            </span>
           </div>
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(false)}
+            className="rounded-md p-1 text-muted-foreground hover:text-foreground lg:hidden"
+            aria-label="Close navigation"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1">
+        <nav className="space-y-0.5" aria-label="Primary navigation">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const active = activeTab === item.id;
+            const isActive = activeTab === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => onTabChange(item.id)}
                 data-testid={item.testId}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium transition-colors duration-150 ${
-                  active
-                    ? 'bg-zinc-900 text-white shadow-sm'
-                    : 'text-zinc-600 hover:text-zinc-950 hover:bg-[#F3F1EC]'
+                onClick={() => handleSelectNav(item.id)}
+                className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-sm transition-colors ${
+                  isActive
+                    ? 'bg-muted font-medium text-foreground'
+                    : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
                 }`}
               >
                 <span className="flex items-center gap-2.5">
-                  <Icon className={`w-4 h-4 ${active ? 'text-white' : 'text-zinc-500'}`} />
-                  {item.label}
+                  {Icon ? <Icon className="h-4 w-4 shrink-0 stroke-[1.75]" /> : null}
+                  <span>{item.label}</span>
                 </span>
-                {typeof item.count === 'number' && (
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-xs tabular-nums ${
-                      active ? 'bg-white/15 text-white' : 'bg-[#EFECE6] text-zinc-700'
-                    }`}
-                  >
+                {typeof item.count === 'number' ? (
+                  <span className="text-xs tabular-nums text-muted-foreground">
                     {item.count}
                   </span>
-                )}
+                ) : null}
               </button>
             );
           })}
         </nav>
+      </div>
 
-        <div className="p-3 border-t border-[#EFECE6] space-y-2">
-          <div className="rounded-lg bg-[#F8F7F4] border border-[#EAE7E0] p-3 flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-zinc-900 text-white flex items-center justify-center text-xs font-semibold shrink-0">
-              {initials}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-zinc-900 truncate">{user.name}</p>
-              <p className="text-[11px] text-zinc-500 flex items-center gap-1 truncate">
-                <MapPin className="w-3 h-3 text-zinc-400 shrink-0" />
-                {user.city}
-              </p>
-            </div>
+      <div className="border-t border-border pt-4 px-2 space-y-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-foreground">
+            {initials}
           </div>
-
-          <Button
-            onClick={onLogout}
-            variant="ghost"
-            size="sm"
-            className="w-full justify-start text-zinc-600 hover:text-zinc-950 hover:bg-[#F3F1EC]"
-            data-testid="logout-button"
-          >
-            <LogOut className="w-4 h-4 mr-2" />
-            Sign out
-          </Button>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-foreground">{user?.name}</p>
+            <p className="truncate text-xs capitalize text-muted-foreground">
+              {user?.role} · {user?.city || 'Global'}
+            </p>
+          </div>
         </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={onLogout}
+          data-testid="logout-button"
+          className="w-full justify-start gap-2 px-2 text-muted-foreground hover:text-foreground"
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          Sign out
+        </Button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-background text-foreground flex">
+      <aside className="hidden lg:block w-56 shrink-0 border-r border-border bg-card/50 sticky top-0 h-screen">
+        {sidebarContent}
       </aside>
 
-      {/* Main Content */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div
+            className="fixed inset-0 bg-foreground/20 backdrop-blur-xs"
+            onClick={() => setMobileNavOpen(false)}
+          />
+          <aside className="relative z-10 w-64 max-w-[80vw] bg-card border-r border-border h-full">
+            {sidebarContent}
+          </aside>
+        </div>
+      )}
+
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="sticky top-0 z-30 h-16 border-b border-[#E6E4DF] bg-white/90 backdrop-blur-md px-4 sm:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="lg:hidden w-8 h-8 rounded-lg bg-zinc-900 flex items-center justify-center shrink-0">
-              <Layers className="w-4 h-4 text-white" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-base sm:text-lg font-semibold text-zinc-950 truncate">{title}</h1>
-              {subtitle && (
-                <p className="text-xs text-zinc-500 truncate hidden sm:block">{subtitle}</p>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            {primaryAction}
-
-            {typeof cartCount === 'number' && onOpenCart && (
-              <Button
-                onClick={onOpenCart}
-                size="sm"
-                className="bg-zinc-900 hover:bg-zinc-800 text-white h-9 px-4 rounded-lg shadow-sm"
-                data-testid="cart-button"
+        <header className="sticky top-0 z-30 h-14 border-b border-border bg-background/85 backdrop-blur-md">
+          <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-8">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(true)}
+                className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
+                aria-label="Open navigation"
               >
-                <ShoppingBag className="w-4 h-4 mr-2" />
-                Bag ({cartCount})
-              </Button>
-            )}
+                <Menu className="h-4 w-4" />
+              </button>
+              <div className="min-w-0">
+                <h1 className="truncate font-heading text-sm font-semibold tracking-tight text-foreground">
+                  {title}
+                </h1>
+                {subtitle ? (
+                  <p className="hidden sm:block truncate text-xs text-muted-foreground">
+                    {subtitle}
+                  </p>
+                ) : null}
+              </div>
+            </div>
 
-            <Button
-              onClick={onLogout}
-              variant="outline"
-              size="sm"
-              className="lg:hidden h-9 border-[#E6E4DF] bg-white text-zinc-700"
-            >
-              <LogOut className="w-4 h-4" />
-            </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              {primaryAction}
+
+              {typeof cartCount === 'number' && onOpenCart ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onOpenCart}
+                  data-testid="cart-button"
+                  className="h-8 gap-1.5 rounded-full px-3 text-xs font-medium"
+                >
+                  <ShoppingBag className="h-3.5 w-3.5" />
+                  <span>Bag</span>
+                  <span className="tabular-nums text-muted-foreground">({cartCount})</span>
+                </Button>
+              ) : null}
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={onToggleTheme}
+                data-testid="theme-toggle"
+                aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+                title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+                className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground"
+              >
+                {theme === 'dark' ? (
+                  <Sun className="h-4 w-4" />
+                ) : (
+                  <Moon className="h-4 w-4" />
+                )}
+              </Button>
+            </div>
           </div>
         </header>
 
-        {/* Mobile Nav */}
-        <div className="lg:hidden border-b border-[#E6E4DF] bg-white px-4 py-2 flex gap-2 overflow-x-auto">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onTabChange(item.id)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap ${
-                  active
-                    ? 'bg-zinc-900 text-white'
-                    : 'bg-[#F3F1EC] text-zinc-700'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                {item.label}
-                {typeof item.count === 'number' && ` (${item.count})`}
-              </button>
-            );
-          })}
-        </div>
-
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-7 space-y-7">
+        <main className="flex-1 mx-auto w-full max-w-6xl px-4 py-8 sm:px-8">
           {children}
         </main>
       </div>

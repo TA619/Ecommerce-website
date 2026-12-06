@@ -1,27 +1,10 @@
-.editorial-card {
-  background: #ffffff;
-  border: 1px solid #e6e4df;
-  border-radius: 0.875rem;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+.minimal-card {
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.625rem;
+  transition: border-color 150ms ease;
 }
 
-.merch-card {
-  background: #ffffff;
-  border: 1px solid #e6e4df;
-  border-radius: 0.875rem;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
-  transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
-}
-
-.merch-card:hover {
-  transform: translateY(-2px);
-  border-color: #c7c4bc;
-  box-shadow: 0 14px 28px -14px rgba(15, 23, 42, 0.14);
-}
-
-.metric-strip {
-  background: #ffffff;
-  border: 1px solid #e6e4df;
-  border-radius: 0.875rem;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+.minimal-card:hover {
+  border-color: hsl(var(--muted-foreground) / 0.45);
 }

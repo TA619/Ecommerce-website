@@ -7,9 +7,9 @@ const ProductImage = ({ src, alt, className = 'w-full aspect-[4/3] object-cover'
   if (!src || failed) {
     return (
       <div
-        className={`${className} bg-[#EFECE6] flex flex-col items-center justify-center text-zinc-400`}
+        className={`${className} bg-muted flex flex-col items-center justify-center text-muted-foreground`}
       >
-        <Package className="w-8 h-8 mb-1" />
+        <Package className="w-7 h-7 mb-1 opacity-60" />
         <span className="text-xs">No image</span>
       </div>
     );
