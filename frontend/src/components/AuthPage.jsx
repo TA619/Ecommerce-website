@@ -8,8 +8,7 @@ import {
   UserPlus,
   Layers,
   ArrowRight,
-  ShieldCheck,
-  TrendingUp,
+  CheckCircle2,
 } from 'lucide-react';
 import api from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -18,27 +17,9 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const DEMO_ACCOUNTS = [
-  {
-    label: 'Wholesaler',
-    sub: 'Apex Global · Mumbai',
-    email: 'wholesaler@supply.dev',
-    icon: Package,
-    accent: 'text-sky-400 border-sky-500/25 hover:border-sky-500/50',
-  },
-  {
-    label: 'Retailer',
-    sub: 'Metro Mart · Mumbai',
-    email: 'retailer@supply.dev',
-    icon: Store,
-    accent: 'text-indigo-400 border-indigo-500/25 hover:border-indigo-500/50',
-  },
-  {
-    label: 'Customer',
-    sub: 'Aarav · Mumbai',
-    email: 'customer@supply.dev',
-    icon: ShoppingCart,
-    accent: 'text-emerald-400 border-emerald-500/25 hover:border-emerald-500/50',
-  },
+  { label: 'Wholesaler', sub: 'Apex Global', email: 'wholesaler@supply.dev', icon: Package },
+  { label: 'Retailer', sub: 'Metro Mart', email: 'retailer@supply.dev', icon: Store },
+  { label: 'Customer', sub: 'Aarav · Mumbai', email: 'customer@supply.dev', icon: ShoppingCart },
 ];
 
 const ROLES = [
@@ -89,292 +70,273 @@ const AuthPage = ({ onLogin }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#070a11] bg-dot-grid flex items-center justify-center p-4 sm:p-8">
-      <div className="w-full max-w-6xl grid lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-        {/* Left Showcase */}
-        <div className="lg:col-span-7 space-y-7">
-          <div className="inline-flex items-center gap-3 px-3 py-1.5 rounded-full bg-white/[0.04] border border-white/10">
-            <div className="w-6 h-6 rounded-md bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center">
-              <Layers className="w-3.5 h-3.5 text-white" />
-            </div>
-            <span className="text-sm font-semibold text-white">NexusChain</span>
-            <span className="text-xs text-slate-400">· Supply Chain Commerce</span>
+    <div className="min-h-screen grid lg:grid-cols-12 bg-[#F6F5F2]">
+      {/* Left Dark Obsidian Editorial Showcase */}
+      <div className="lg:col-span-6 bg-[#111215] text-white p-8 sm:p-12 lg:p-16 flex flex-col justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-lg bg-white text-zinc-950 flex items-center justify-center">
+            <Layers className="w-4 h-4" />
           </div>
+          <span className="text-base font-semibold tracking-tight">NexusChain</span>
+        </div>
 
+        <div className="space-y-8 my-10">
           <div className="space-y-4">
-            <h1 className="text-4xl sm:text-5xl font-bold tracking-tight leading-[1.1] hero-accent-text">
-              One connected pipeline from factory to doorstep.
+            <span className="inline-block px-3 py-1 rounded-full bg-white/10 text-zinc-200 text-xs font-medium">
+              Supply Chain Commerce
+            </span>
+            <h1 className="text-4xl sm:text-5xl font-semibold tracking-tight leading-[1.08] text-white">
+              From factory floor to local doorstep.
             </h1>
-            <p className="text-slate-400 text-base sm:text-lg max-w-2xl leading-relaxed">
-              Coordinate bulk wholesale catalogs, city-level retail storefronts, and instant
-              multi-merchant customer checkouts in real time.
+            <p className="text-zinc-400 text-base max-w-md leading-relaxed">
+              Manage wholesale catalogs, city-level retail pricing, and multi-merchant customer
+              orders in one connected system.
             </p>
           </div>
 
-          {/* Interactive-style 3-Tier Supply Flow Preview */}
-          <div className="surface-panel p-5 space-y-4">
-            <div className="flex items-center justify-between text-xs text-slate-400">
-              <span className="font-medium text-slate-200 flex items-center gap-1.5">
-                <TrendingUp className="w-4 h-4 text-blue-400" />
-                Live Supply Chain Architecture
+          <div className="border-t border-white/10 pt-6 space-y-4">
+            <div className="flex items-center justify-between text-sm py-2 border-b border-white/[0.07]">
+              <span className="flex items-center gap-3 text-zinc-300">
+                <Package className="w-4 h-4 text-amber-400" />
+                Tier 1 · Wholesale Catalog
               </span>
-              <span className="flex items-center gap-1 text-emerald-400">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Verified Fulfillment
-              </span>
+              <span className="font-mono text-xs text-zinc-400">Bulk SKUs &amp; Stock</span>
             </div>
-
-            <div className="grid sm:grid-cols-3 gap-3 items-stretch">
-              <div className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-4 space-y-2 relative">
-                <div className="flex items-center justify-between">
-                  <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/25 flex items-center justify-center">
-                    <Package className="w-4 h-4 text-sky-400" />
-                  </div>
-                  <span className="text-[11px] font-mono text-sky-300">Tier 1</span>
-                </div>
-                <h3 className="text-sm font-semibold text-white">Wholesaler</h3>
-                <p className="text-xs text-slate-400">
-                  Sets bulk pricing &amp; dispatches B2B inventory.
-                </p>
-                <div className="pt-1 text-xs font-mono text-slate-300">e.g. $75.00 / unit</div>
-              </div>
-
-              <div className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="w-8 h-8 rounded-lg bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center">
-                    <Store className="w-4 h-4 text-indigo-400" />
-                  </div>
-                  <span className="text-[11px] font-mono text-indigo-300">Tier 2</span>
-                </div>
-                <h3 className="text-sm font-semibold text-white">Retailer</h3>
-                <p className="text-xs text-slate-400">
-                  Procures stock atomically &amp; sets local margin.
-                </p>
-                <div className="pt-1 text-xs font-mono text-emerald-400">+35%–58% margin</div>
-              </div>
-
-              <div className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center">
-                    <ShoppingCart className="w-4 h-4 text-emerald-400" />
-                  </div>
-                  <span className="text-[11px] font-mono text-emerald-300">Tier 3</span>
-                </div>
-                <h3 className="text-sm font-semibold text-white">Customer</h3>
-                <p className="text-xs text-slate-400">
-                  Shops by city, splits carts &amp; verifies receipts.
-                </p>
-                <div className="pt-1 text-xs font-mono text-slate-300">Instant or Stripe</div>
-              </div>
+            <div className="flex items-center justify-between text-sm py-2 border-b border-white/[0.07]">
+              <span className="flex items-center gap-3 text-zinc-300">
+                <Store className="w-4 h-4 text-teal-400" />
+                Tier 2 · Regional Retailers
+              </span>
+              <span className="font-mono text-xs text-emerald-400">Live Margins</span>
+            </div>
+            <div className="flex items-center justify-between text-sm py-2">
+              <span className="flex items-center gap-3 text-zinc-300">
+                <ShoppingCart className="w-4 h-4 text-emerald-400" />
+                Tier 3 · Customer Storefront
+              </span>
+              <span className="font-mono text-xs text-zinc-400">Instant or Stripe</span>
             </div>
           </div>
         </div>
 
-        {/* Right Auth Card */}
-        <div className="lg:col-span-5">
-          <div className="surface-panel p-6 sm:p-7 space-y-6">
-            <div>
-              <h2 className="text-xl font-semibold text-white">
-                {isLogin ? 'Sign in to NexusChain' : 'Create your account'}
-              </h2>
-              <p className="text-xs text-slate-400 mt-1">
-                {isLogin
-                  ? 'Access your wholesale, retail, or marketplace portal.'
-                  : 'Choose your role to get started immediately.'}
-              </p>
-            </div>
+        <div className="flex items-center gap-2 text-xs text-zinc-400">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+          Atomic inventory updates · Multi-retailer order splitting
+        </div>
+      </div>
 
-            <Tabs
-              value={isLogin ? 'login' : 'register'}
-              onValueChange={(v) => setIsLogin(v === 'login')}
-            >
-              <TabsList className="grid w-full grid-cols-2 mb-5 bg-black/30 border border-white/10 p-1">
-                <TabsTrigger value="login" data-testid="login-tab">
-                  <LogIn className="w-4 h-4 mr-2" />
-                  Sign In
-                </TabsTrigger>
-                <TabsTrigger value="register" data-testid="register-tab">
-                  <UserPlus className="w-4 h-4 mr-2" />
-                  Register
-                </TabsTrigger>
-              </TabsList>
+      {/* Right Crisp White Auth Form */}
+      <div className="lg:col-span-6 bg-white flex items-center justify-center p-6 sm:p-12">
+        <div className="w-full max-w-md space-y-6">
+          <div>
+            <h2 className="text-2xl font-semibold text-zinc-950 tracking-tight">
+              {isLogin ? 'Sign in to your account' : 'Create your account'}
+            </h2>
+            <p className="text-sm text-zinc-500 mt-1">
+              {isLogin
+                ? 'Enter your credentials or pick a demo role below.'
+                : 'Register as a Customer, Retailer, or Wholesaler.'}
+            </p>
+          </div>
 
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <TabsContent value="login" className="space-y-4 mt-0">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="login-email" className="text-xs text-slate-300">
-                      Email address
-                    </Label>
-                    <Input
-                      id="login-email"
-                      data-testid="login-email-input"
-                      type="email"
-                      placeholder="you@company.com"
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      required
-                      className="bg-black/30 border-white/10 h-10"
-                    />
+          <Tabs
+            value={isLogin ? 'login' : 'register'}
+            onValueChange={(v) => setIsLogin(v === 'login')}
+          >
+            <TabsList className="grid w-full grid-cols-2 mb-6 bg-[#F3F1EC] p-1 rounded-lg">
+              <TabsTrigger
+                value="login"
+                data-testid="login-tab"
+                className="data-[state=active]:bg-white data-[state=active]:text-zinc-950 data-[state=active]:shadow-sm"
+              >
+                <LogIn className="w-4 h-4 mr-2" />
+                Sign In
+              </TabsTrigger>
+              <TabsTrigger
+                value="register"
+                data-testid="register-tab"
+                className="data-[state=active]:bg-white data-[state=active]:text-zinc-950 data-[state=active]:shadow-sm"
+              >
+                <UserPlus className="w-4 h-4 mr-2" />
+                Register
+              </TabsTrigger>
+            </TabsList>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <TabsContent value="login" className="space-y-4 mt-0">
+                <div className="space-y-1.5">
+                  <Label htmlFor="login-email" className="text-xs font-medium text-zinc-700">
+                    Email address
+                  </Label>
+                  <Input
+                    id="login-email"
+                    data-testid="login-email-input"
+                    type="email"
+                    placeholder="you@company.com"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    required
+                    className="bg-white border-zinc-300 text-zinc-950 h-10"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="login-password" className="text-xs font-medium text-zinc-700">
+                    Password
+                  </Label>
+                  <Input
+                    id="login-password"
+                    data-testid="login-password-input"
+                    type="password"
+                    placeholder="Enter your password"
+                    value={formData.password}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    required
+                    className="bg-white border-zinc-300 text-zinc-950 h-10"
+                  />
+                </div>
+
+                <div className="pt-4 border-t border-zinc-200 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs text-zinc-500">
+                    <span className="font-medium">Quick-fill demo accounts</span>
+                    <span className="font-mono text-[11px]">Demo@1234</span>
                   </div>
+                  <div className="grid gap-2">
+                    {DEMO_ACCOUNTS.map((demo) => {
+                      const Icon = demo.icon;
+                      return (
+                        <button
+                          key={demo.email}
+                          type="button"
+                          onClick={() => fillDemo(demo.email)}
+                          className="flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-zinc-200 bg-[#FAF9F6] hover:bg-[#F3F1EC] hover:border-zinc-300 transition text-left"
+                          data-testid={`demo-fill-${demo.label.toLowerCase()}`}
+                        >
+                          <span className="flex items-center gap-3">
+                            <Icon className="w-4 h-4 text-zinc-700" />
+                            <span>
+                              <span className="text-xs font-semibold text-zinc-900 block">
+                                {demo.label}
+                              </span>
+                              <span className="text-[11px] text-zinc-500">{demo.sub}</span>
+                            </span>
+                          </span>
+                          <ArrowRight className="w-3.5 h-3.5 text-zinc-400" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="register" className="space-y-4 mt-0">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-medium text-zinc-700">Account Role</Label>
+                  <div className="grid grid-cols-3 gap-2" data-testid="register-role-select">
+                    {ROLES.map((r) => {
+                      const Icon = r.icon;
+                      const active = formData.role === r.id;
+                      return (
+                        <button
+                          key={r.id}
+                          type="button"
+                          onClick={() => setFormData({ ...formData, role: r.id })}
+                          data-testid={`role-${r.id}`}
+                          className={`flex flex-col items-center gap-1 py-2.5 px-2 rounded-lg border text-xs font-medium transition ${
+                            active
+                              ? 'bg-zinc-900 border-zinc-900 text-white'
+                              : 'bg-[#FAF9F6] border-zinc-200 text-zinc-600 hover:border-zinc-300'
+                          }`}
+                        >
+                          <Icon className="w-4 h-4" />
+                          {r.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="register-name" className="text-xs font-medium text-zinc-700">
+                    Full or Business Name
+                  </Label>
+                  <Input
+                    id="register-name"
+                    data-testid="register-name-input"
+                    type="text"
+                    placeholder="Apex Supply Co."
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    required={!isLogin}
+                    className="bg-white border-zinc-300 text-zinc-950 h-10"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="register-email" className="text-xs font-medium text-zinc-700">
+                    Email address
+                  </Label>
+                  <Input
+                    id="register-email"
+                    data-testid="register-email-input"
+                    type="email"
+                    placeholder="you@company.com"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    required
+                    className="bg-white border-zinc-300 text-zinc-950 h-10"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="login-password" className="text-xs text-slate-300">
+                    <Label htmlFor="register-password" className="text-xs font-medium text-zinc-700">
                       Password
                     </Label>
                     <Input
-                      id="login-password"
-                      data-testid="login-password-input"
+                      id="register-password"
+                      data-testid="register-password-input"
                       type="password"
-                      placeholder="Enter your password"
+                      minLength={6}
+                      placeholder="Min 6 chars"
                       value={formData.password}
                       onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                       required
-                      className="bg-black/30 border-white/10 h-10"
+                      className="bg-white border-zinc-300 text-zinc-950 h-10"
                     />
                   </div>
 
-                  <div className="pt-3 border-t border-white/10 space-y-2.5">
-                    <div className="flex items-center justify-between text-xs text-slate-400">
-                      <span>Quick-fill demo account</span>
-                      <span className="font-mono text-[11px] text-slate-500">Demo@1234</span>
-                    </div>
-                    <div className="grid gap-2">
-                      {DEMO_ACCOUNTS.map((demo) => {
-                        const Icon = demo.icon;
-                        return (
-                          <button
-                            key={demo.email}
-                            type="button"
-                            onClick={() => fillDemo(demo.email)}
-                            className={`flex items-center justify-between px-3 py-2 rounded-xl border bg-white/[0.02] hover:bg-white/[0.06] transition text-left ${demo.accent}`}
-                            data-testid={`demo-fill-${demo.label.toLowerCase()}`}
-                          >
-                            <span className="flex items-center gap-2.5">
-                              <Icon className="w-4 h-4" />
-                              <span>
-                                <span className="text-xs font-semibold text-white block">
-                                  {demo.label}
-                                </span>
-                                <span className="text-[11px] text-slate-400">{demo.sub}</span>
-                              </span>
-                            </span>
-                            <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </TabsContent>
-
-                <TabsContent value="register" className="space-y-4 mt-0">
                   <div className="space-y-1.5">
-                    <Label className="text-xs text-slate-300">Select Account Role</Label>
-                    <div className="grid grid-cols-3 gap-2" data-testid="register-role-select">
-                      {ROLES.map((r) => {
-                        const Icon = r.icon;
-                        const active = formData.role === r.id;
-                        return (
-                          <button
-                            key={r.id}
-                            type="button"
-                            onClick={() => setFormData({ ...formData, role: r.id })}
-                            data-testid={`role-${r.id}`}
-                            className={`flex flex-col items-center gap-1 py-2.5 px-2 rounded-xl border text-xs font-medium transition ${
-                              active
-                                ? 'bg-blue-600/20 border-blue-500 text-white'
-                                : 'bg-black/25 border-white/10 text-slate-400 hover:text-white'
-                            }`}
-                          >
-                            <Icon className="w-4 h-4" />
-                            {r.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="register-name" className="text-xs text-slate-300">
-                      Full or Business Name
+                    <Label htmlFor="register-city" className="text-xs font-medium text-zinc-700">
+                      City
                     </Label>
                     <Input
-                      id="register-name"
-                      data-testid="register-name-input"
+                      id="register-city"
+                      data-testid="register-city-input"
                       type="text"
-                      placeholder="Apex Supply Co."
-                      value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      placeholder="Mumbai"
+                      value={formData.city}
+                      onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                       required={!isLogin}
-                      className="bg-black/30 border-white/10 h-10"
+                      className="bg-white border-zinc-300 text-zinc-950 h-10"
                     />
                   </div>
+                </div>
+              </TabsContent>
 
-                  <div className="space-y-1.5">
-                    <Label htmlFor="register-email" className="text-xs text-slate-300">
-                      Email address
-                    </Label>
-                    <Input
-                      id="register-email"
-                      data-testid="register-email-input"
-                      type="email"
-                      placeholder="you@company.com"
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      required
-                      className="bg-black/30 border-white/10 h-10"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="register-password" className="text-xs text-slate-300">
-                        Password
-                      </Label>
-                      <Input
-                        id="register-password"
-                        data-testid="register-password-input"
-                        type="password"
-                        minLength={6}
-                        placeholder="Min 6 chars"
-                        value={formData.password}
-                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                        required
-                        className="bg-black/30 border-white/10 h-10"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="register-city" className="text-xs text-slate-300">
-                        City
-                      </Label>
-                      <Input
-                        id="register-city"
-                        data-testid="register-city-input"
-                        type="text"
-                        placeholder="Mumbai"
-                        value={formData.city}
-                        onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                        required={!isLogin}
-                        className="bg-black/30 border-white/10 h-10"
-                      />
-                    </div>
-                  </div>
-                </TabsContent>
-
-                <Button
-                  type="submit"
-                  data-testid="auth-submit-button"
-                  className="w-full h-10 bg-blue-600 hover:bg-blue-500 text-white font-semibold shadow-md shadow-blue-600/20"
-                  disabled={loading}
-                >
-                  {loading
-                    ? 'Please wait...'
-                    : isLogin
-                      ? 'Sign In'
-                      : 'Create Account'}
-                </Button>
-              </form>
-            </Tabs>
-          </div>
+              <Button
+                type="submit"
+                data-testid="auth-submit-button"
+                className="w-full h-10 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold"
+                disabled={loading}
+              >
+                {loading
+                  ? 'Please wait...'
+                  : isLogin
+                    ? 'Sign In'
+                    : 'Create Account'}
+              </Button>
+            </form>
+          </Tabs>
         </div>
       </div>
     </div>

@@ -1,25 +1,11 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import {
-  ShoppingBag,
-  Store,
-  ShoppingCart,
-  Edit,
-  Trash2,
-  TrendingUp,
-  Search,
-  DollarSign,
-} from 'lucide-react';
+import { ShoppingBag, Store, ShoppingCart, Edit, Trash2, Search } from 'lucide-react';
 import api from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import AppShell from '@/components/AppShell';
 import ProductImage from '@/components/ProductImage';
 import OrderCard from '@/components/OrderCard';
@@ -172,71 +158,51 @@ const RetailerDashboard = ({ user, onLogout }) => {
       title="Retail Storefront & Sourcing"
       subtitle={`Procure wholesale stock, manage ${user.city} pricing, and fulfill customer orders`}
     >
-      {/* KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" data-testid="retailer-dashboard-title">
-        <div className="surface-panel p-5 flex items-center justify-between">
-          <div>
-            <p className="text-xs text-slate-400">Store SKUs</p>
-            <p className="text-2xl font-bold text-white tabular-nums mt-1" data-testid="inventory-count">
-              {myInventory.length}
-            </p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center">
-            <Store className="w-5 h-5 text-indigo-400" />
-          </div>
+      {/* Unified Hairline Metric Bar */}
+      <div
+        className="metric-strip grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#EAE7E0]"
+        data-testid="retailer-dashboard-title"
+      >
+        <div className="p-5">
+          <p className="text-xs font-medium text-zinc-500">Store SKUs</p>
+          <p className="text-2xl font-bold text-zinc-950 tabular-nums mt-1" data-testid="inventory-count">
+            {myInventory.length}
+          </p>
         </div>
-
-        <div className="surface-panel p-5 flex items-center justify-between">
-          <div>
-            <p className="text-xs text-slate-400">Sales Revenue</p>
-            <p className="text-2xl font-bold text-emerald-400 tabular-nums mt-1" data-testid="sales-revenue">
-              ${totalRevenue.toFixed(2)}
-            </p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center">
-            <DollarSign className="w-5 h-5 text-emerald-400" />
-          </div>
+        <div className="p-5">
+          <p className="text-xs font-medium text-zinc-500">Sales Revenue</p>
+          <p className="text-2xl font-bold text-emerald-700 tabular-nums mt-1" data-testid="sales-revenue">
+            ${totalRevenue.toFixed(2)}
+          </p>
         </div>
-
-        <div className="surface-panel p-5 flex items-center justify-between">
-          <div>
-            <p className="text-xs text-slate-400">Wholesale Spend</p>
-            <p className="text-2xl font-bold text-sky-400 tabular-nums mt-1" data-testid="total-spent">
-              ${totalSpent.toFixed(2)}
-            </p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/25 flex items-center justify-center">
-            <ShoppingCart className="w-5 h-5 text-sky-400" />
-          </div>
+        <div className="p-5">
+          <p className="text-xs font-medium text-zinc-500">Wholesale Spend</p>
+          <p className="text-2xl font-bold text-zinc-950 tabular-nums mt-1" data-testid="total-spent">
+            ${totalSpent.toFixed(2)}
+          </p>
         </div>
-
-        <div className="surface-panel p-5 flex items-center justify-between">
-          <div>
-            <p className="text-xs text-slate-400">Net Cashflow</p>
-            <p className="text-2xl font-bold text-white tabular-nums mt-1" data-testid="profit">
-              ${(totalRevenue - totalSpent).toFixed(2)}
-            </p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center">
-            <TrendingUp className="w-5 h-5 text-amber-400" />
-          </div>
+        <div className="p-5">
+          <p className="text-xs font-medium text-zinc-500">Net Cashflow</p>
+          <p className="text-2xl font-bold text-zinc-950 tabular-nums mt-1" data-testid="profit">
+            ${(totalRevenue - totalSpent).toFixed(2)}
+          </p>
         </div>
       </div>
 
       {activeTab === 'browse' && (
-        <div className="surface-panel p-6 space-y-6">
+        <div className="space-y-5">
           <div className="flex flex-wrap justify-between items-center gap-4">
             <div>
-              <h2 className="text-lg font-semibold text-white">Wholesaler Catalog</h2>
-              <p className="text-xs text-slate-400">Purchase stock directly from verified suppliers</p>
+              <h2 className="text-lg font-semibold text-zinc-950">Wholesaler Catalog</h2>
+              <p className="text-xs text-zinc-500">Purchase stock directly from verified suppliers</p>
             </div>
             <div className="relative flex-1 min-w-[220px] max-w-sm">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search wholesale products or suppliers..."
-                className="pl-9 bg-black/30 border-white/10 h-10"
+                className="pl-9 bg-white border-[#E6E4DF] h-10 text-zinc-900"
               />
             </div>
           </div>
@@ -245,40 +211,40 @@ const RetailerDashboard = ({ user, onLogout }) => {
             {filteredWholesaler.map((product) => (
               <div
                 key={product.id}
-                className="product-tile group overflow-hidden flex flex-col justify-between"
+                className="merch-card group overflow-hidden flex flex-col justify-between"
                 data-testid={`wholesaler-product-${product.id}`}
               >
                 <div>
-                  <div className="relative overflow-hidden bg-slate-900">
+                  <div className="relative overflow-hidden bg-[#EFECE6]">
                     <ProductImage
                       src={product.image_url}
                       alt={product.name}
-                      className="w-full aspect-[16/10] object-cover transition-transform duration-300 group-hover:scale-105"
+                      className="w-full aspect-[4/3] object-cover transition-transform duration-300 group-hover:scale-105"
                     />
-                    <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-xs font-medium text-white">
+                    <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-white/90 backdrop-blur-sm border border-zinc-200 text-xs font-medium text-zinc-800">
                       {product.category}
                     </span>
                   </div>
                   <div className="p-4 space-y-1.5">
-                    <h3 className="text-base font-semibold text-white">{product.name}</h3>
-                    <p className="text-slate-400 text-xs line-clamp-2 leading-relaxed">
+                    <h3 className="text-base font-semibold text-zinc-950">{product.name}</h3>
+                    <p className="text-zinc-500 text-xs line-clamp-2 leading-relaxed">
                       {product.description}
                     </p>
-                    <p className="text-slate-400 text-xs pt-1">Supplier: {product.wholesaler_name}</p>
+                    <p className="text-zinc-600 text-xs pt-1">Supplier: {product.wholesaler_name}</p>
                   </div>
                 </div>
 
-                <div className="px-4 pb-4 pt-3 border-t border-white/[0.06] space-y-3">
+                <div className="px-4 pb-4 pt-3 border-t border-[#EFECE6] space-y-3">
                   <div className="flex justify-between items-center">
-                    <span className="text-xl font-bold text-white tabular-nums">
+                    <span className="text-xl font-bold text-zinc-950 tabular-nums">
                       ${Number(product.price).toFixed(2)}
                     </span>
-                    <span className="text-xs text-slate-400 tabular-nums">
+                    <span className="text-xs text-zinc-500 tabular-nums">
                       Available: {product.stock}
                     </span>
                   </div>
                   <Button
-                    className="w-full bg-blue-600 hover:bg-blue-500 text-white"
+                    className="w-full bg-zinc-900 hover:bg-zinc-800 text-white"
                     disabled={product.stock === 0}
                     onClick={() => {
                       setSelectedProduct(product);
@@ -299,10 +265,10 @@ const RetailerDashboard = ({ user, onLogout }) => {
       )}
 
       {activeTab === 'inventory' && (
-        <div className="surface-panel p-6 space-y-6">
+        <div className="space-y-5">
           <div>
-            <h2 className="text-lg font-semibold text-white">Storefront Inventory ({user.city})</h2>
-            <p className="text-xs text-slate-400">Adjust retail pricing, profit margins, and available units</p>
+            <h2 className="text-lg font-semibold text-zinc-950">Storefront Inventory ({user.city})</h2>
+            <p className="text-xs text-zinc-500">Adjust retail pricing, profit margins, and available units</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" data-testid="inventory-grid">
@@ -315,52 +281,52 @@ const RetailerDashboard = ({ user, onLogout }) => {
               return (
                 <div
                   key={item.id}
-                  className="product-tile group overflow-hidden flex flex-col justify-between"
+                  className="merch-card group overflow-hidden flex flex-col justify-between"
                   data-testid={`inventory-item-${item.id}`}
                 >
                   <div>
-                    <div className="relative overflow-hidden bg-slate-900">
+                    <div className="relative overflow-hidden bg-[#EFECE6]">
                       <ProductImage
                         src={item.product_image_url}
                         alt={item.product_name}
-                        className="w-full aspect-[16/10] object-cover transition-transform duration-300 group-hover:scale-105"
+                        className="w-full aspect-[4/3] object-cover transition-transform duration-300 group-hover:scale-105"
                       />
-                      <span className="absolute top-3 right-3 px-2.5 py-0.5 rounded-full bg-emerald-500/20 backdrop-blur-md border border-emerald-400/30 text-xs font-semibold text-emerald-300 tabular-nums">
+                      <span className="absolute top-3 right-3 px-2.5 py-0.5 rounded-full bg-emerald-600 text-xs font-semibold text-white tabular-nums shadow-sm">
                         +{marginPct}% margin
                       </span>
                     </div>
 
                     <div className="p-4 space-y-1.5">
-                      <h3 className="text-base font-semibold text-white">{item.product_name}</h3>
-                      <p className="text-slate-400 text-xs line-clamp-2 leading-relaxed">
+                      <h3 className="text-base font-semibold text-zinc-950">{item.product_name}</h3>
+                      <p className="text-zinc-500 text-xs line-clamp-2 leading-relaxed">
                         {item.product_description}
                       </p>
                     </div>
                   </div>
 
-                  <div className="px-4 pb-4 pt-3 border-t border-white/[0.06] space-y-3">
-                    <div className="grid grid-cols-2 gap-2.5 text-xs bg-black/25 border border-white/[0.06] p-3 rounded-xl">
+                  <div className="px-4 pb-4 pt-3 border-t border-[#EFECE6] space-y-3">
+                    <div className="grid grid-cols-2 gap-2.5 text-xs bg-[#F8F7F4] border border-[#EAE7E0] p-3 rounded-lg">
                       <div>
-                        <span className="text-slate-400 block">Cost</span>
-                        <span className="text-slate-200 font-mono tabular-nums font-semibold">
+                        <span className="text-zinc-500 block">Cost</span>
+                        <span className="text-zinc-900 font-mono tabular-nums font-semibold">
                           ${cost.toFixed(2)}
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block">Retail Price</span>
-                        <span className="text-emerald-400 font-mono tabular-nums font-semibold">
+                        <span className="text-zinc-500 block">Retail Price</span>
+                        <span className="text-emerald-700 font-mono tabular-nums font-semibold">
                           ${price.toFixed(2)}
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block">Profit / Unit</span>
-                        <span className="text-sky-400 font-mono tabular-nums font-semibold">
+                        <span className="text-zinc-500 block">Profit / Unit</span>
+                        <span className="text-zinc-900 font-mono tabular-nums font-semibold">
                           +${unitProfit.toFixed(2)}
                         </span>
                       </div>
                       <div>
-                        <span className="text-slate-400 block">Stock</span>
-                        <span className="text-white font-mono tabular-nums font-semibold">
+                        <span className="text-zinc-500 block">Stock</span>
+                        <span className="text-zinc-900 font-mono tabular-nums font-semibold">
                           {item.stock}
                         </span>
                       </div>
@@ -370,7 +336,7 @@ const RetailerDashboard = ({ user, onLogout }) => {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="flex-1 border-white/10 bg-white/[0.03] hover:bg-white/[0.08]"
+                        className="flex-1 border-[#E6E4DF] bg-white hover:bg-[#F3F1EC] text-zinc-800"
                         onClick={() => setEditInventory({ ...item })}
                         data-testid={`edit-inventory-${item.id}`}
                       >
@@ -379,7 +345,8 @@ const RetailerDashboard = ({ user, onLogout }) => {
                       </Button>
                       <Button
                         size="sm"
-                        variant="destructive"
+                        variant="outline"
+                        className="border-rose-200 text-rose-600 hover:bg-rose-50"
                         onClick={() => handleDeleteInventory(item.id)}
                         data-testid={`delete-inventory-${item.id}`}
                       >
@@ -393,9 +360,9 @@ const RetailerDashboard = ({ user, onLogout }) => {
           </div>
 
           {myInventory.length === 0 && (
-            <div className="text-center py-12" data-testid="no-inventory-message">
-              <Store className="w-10 h-10 mx-auto text-slate-600 mb-3" />
-              <p className="text-slate-400 text-sm">
+            <div className="editorial-card text-center py-12" data-testid="no-inventory-message">
+              <Store className="w-10 h-10 mx-auto text-zinc-300 mb-3" />
+              <p className="text-zinc-500 text-sm">
                 No inventory yet. Purchase stock from wholesalers to begin selling.
               </p>
             </div>
@@ -405,8 +372,8 @@ const RetailerDashboard = ({ user, onLogout }) => {
 
       {activeTab === 'orders' && (
         <div className="space-y-6">
-          <div className="surface-panel p-6 space-y-4">
-            <h2 className="text-lg font-semibold text-white">Customer Sales Orders</h2>
+          <div className="space-y-4">
+            <h2 className="text-lg font-semibold text-zinc-950">Customer Sales Orders</h2>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" data-testid="sales-orders-list">
               {salesOrders.map((order) => (
                 <OrderCard
@@ -420,12 +387,12 @@ const RetailerDashboard = ({ user, onLogout }) => {
               ))}
             </div>
             {salesOrders.length === 0 && (
-              <p className="text-slate-400 text-sm py-6 text-center">No customer sales yet.</p>
+              <p className="editorial-card text-zinc-500 text-sm py-8 text-center">No customer sales yet.</p>
             )}
           </div>
 
-          <div className="surface-panel p-6 space-y-4">
-            <h2 className="text-lg font-semibold text-white">Wholesale Restock Purchases</h2>
+          <div className="space-y-4">
+            <h2 className="text-lg font-semibold text-zinc-950">Wholesale Restock Purchases</h2>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" data-testid="purchase-orders-list">
               {purchaseOrders.map((order) => (
                 <OrderCard
@@ -437,29 +404,29 @@ const RetailerDashboard = ({ user, onLogout }) => {
               ))}
             </div>
             {purchaseOrders.length === 0 && (
-              <p className="text-slate-400 text-sm py-6 text-center">No restock orders yet.</p>
+              <p className="editorial-card text-zinc-500 text-sm py-8 text-center">No restock orders yet.</p>
             )}
           </div>
         </div>
       )}
 
-      {/* Controlled Purchase From Wholesaler Dialog */}
+      {/* Controlled Purchase Dialog */}
       <Dialog
         open={Boolean(selectedProduct)}
         onOpenChange={(open) => {
           if (!open) setSelectedProduct(null);
         }}
       >
-        <DialogContent className="bg-[#0d121e] border-white/10">
+        <DialogContent className="bg-white border-[#E6E4DF] text-zinc-900">
           <DialogHeader>
-            <DialogTitle className="text-white">
+            <DialogTitle className="text-zinc-950">
               Purchase {selectedProduct?.name}
             </DialogTitle>
           </DialogHeader>
           {selectedProduct && (
             <form onSubmit={handlePurchaseFromWholesaler} className="space-y-4">
               <div className="space-y-1.5">
-                <Label className="text-xs text-slate-300">
+                <Label className="text-xs text-zinc-700">
                   Quantity (max {selectedProduct.stock})
                 </Label>
                 <Input
@@ -470,11 +437,11 @@ const RetailerDashboard = ({ user, onLogout }) => {
                   value={purchaseForm.quantity}
                   onChange={(e) => setPurchaseForm({ ...purchaseForm, quantity: e.target.value })}
                   required
-                  className="bg-black/30 border-white/10"
+                  className="bg-white border-zinc-300 text-zinc-950"
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs text-slate-300">Customer Retail Price ($)</Label>
+                <Label className="text-xs text-zinc-700">Customer Retail Price ($)</Label>
                 <Input
                   data-testid="customer-price-input"
                   type="number"
@@ -485,22 +452,22 @@ const RetailerDashboard = ({ user, onLogout }) => {
                     setPurchaseForm({ ...purchaseForm, customer_price: e.target.value })
                   }
                   required
-                  className="bg-black/30 border-white/10"
+                  className="bg-white border-zinc-300 text-zinc-950"
                 />
-                <p className="text-slate-400 text-xs">
+                <p className="text-zinc-500 text-xs">
                   Wholesale unit cost: ${Number(selectedProduct.price).toFixed(2)}
                 </p>
               </div>
-              <div className="bg-black/30 border border-white/10 p-3.5 rounded-xl space-y-1.5 text-sm">
+              <div className="bg-[#F8F7F4] border border-[#EAE7E0] p-3.5 rounded-lg space-y-1.5 text-sm">
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Total Cost</span>
-                  <span className="text-white font-mono tabular-nums">
+                  <span className="text-zinc-600">Total Cost</span>
+                  <span className="text-zinc-950 font-mono tabular-nums font-medium">
                     ${(selectedProduct.price * (Number(purchaseForm.quantity) || 0)).toFixed(2)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Projected Retail Value</span>
-                  <span className="text-emerald-400 font-mono tabular-nums">
+                  <span className="text-zinc-600">Projected Retail Value</span>
+                  <span className="text-emerald-700 font-mono tabular-nums font-semibold">
                     $
                     {(
                       (Number(purchaseForm.customer_price) || 0) *
@@ -511,7 +478,7 @@ const RetailerDashboard = ({ user, onLogout }) => {
               </div>
               <Button
                 type="submit"
-                className="w-full bg-blue-600 hover:bg-blue-500 text-white"
+                className="w-full bg-zinc-900 hover:bg-zinc-800 text-white"
                 disabled={purchasing}
                 data-testid="confirm-purchase-button"
               >
@@ -529,16 +496,16 @@ const RetailerDashboard = ({ user, onLogout }) => {
           if (!open) setEditInventory(null);
         }}
       >
-        <DialogContent className="bg-[#0d121e] border-white/10">
+        <DialogContent className="bg-white border-[#E6E4DF] text-zinc-900">
           <DialogHeader>
-            <DialogTitle className="text-white">
+            <DialogTitle className="text-zinc-950">
               Edit {editInventory?.product_name}
             </DialogTitle>
           </DialogHeader>
           {editInventory && (
             <form onSubmit={handleUpdateInventory} className="space-y-4">
               <div className="space-y-1.5">
-                <Label className="text-xs text-slate-300">Customer Price ($)</Label>
+                <Label className="text-xs text-zinc-700">Customer Price ($)</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -548,25 +515,25 @@ const RetailerDashboard = ({ user, onLogout }) => {
                     setEditInventory({ ...editInventory, customer_price: e.target.value })
                   }
                   required
-                  className="bg-black/30 border-white/10"
+                  className="bg-white border-zinc-300 text-zinc-950"
                   data-testid="edit-price-input"
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs text-slate-300">Stock</Label>
+                <Label className="text-xs text-zinc-700">Stock</Label>
                 <Input
                   type="number"
                   min="0"
                   value={editInventory.stock}
                   onChange={(e) => setEditInventory({ ...editInventory, stock: e.target.value })}
                   required
-                  className="bg-black/30 border-white/10"
+                  className="bg-white border-zinc-300 text-zinc-950"
                   data-testid="edit-stock-input"
                 />
               </div>
               <Button
                 type="submit"
-                className="w-full bg-blue-600 hover:bg-blue-500 text-white"
+                className="w-full bg-zinc-900 hover:bg-zinc-800 text-white"
                 disabled={updatingInv}
                 data-testid="update-inventory-button"
               >

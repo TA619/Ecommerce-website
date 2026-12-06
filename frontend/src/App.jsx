@@ -54,8 +54,8 @@ function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="surface-panel px-6 py-4 text-sm text-slate-300 font-medium">
+      <div className="min-h-screen flex items-center justify-center bg-[#F6F5F2]">
+        <div className="editorial-card px-6 py-4 text-sm text-zinc-700 font-medium">
           Loading workspace...
         </div>
       </div>
@@ -72,7 +72,7 @@ function App() {
 
   return (
     <div className="min-h-screen">
-      <Toaster position="top-right" richColors theme="dark" />
+      <Toaster position="top-right" richColors theme="light" />
       <BrowserRouter>
         <Routes>
           <Route
