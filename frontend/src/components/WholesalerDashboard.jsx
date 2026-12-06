@@ -1,15 +1,6 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import {
-  Package,
-  ShoppingBag,
-  Plus,
-  Edit,
-  Trash2,
-  Search,
-  Layers,
-  DollarSign,
-} from 'lucide-react';
+import { Package, ShoppingBag, Plus, Edit, Trash2, Search } from 'lucide-react';
 import api from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,7 +11,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import Navbar from '@/components/Navbar';
 import ProductImage from '@/components/ProductImage';
@@ -152,85 +142,54 @@ const WholesalerDashboard = ({ user, onLogout }) => {
     <div className="min-h-screen">
       <Navbar user={user} onLogout={onLogout} />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-7 space-y-7">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-white tracking-tight" data-testid="wholesaler-dashboard-title">
-              Wholesale Operations
+            <h1 className="text-xl font-semibold text-zinc-100" data-testid="wholesaler-dashboard-title">
+              Wholesale operations
             </h1>
-            <p className="text-sm text-slate-400 mt-0.5">
-              Manage your bulk catalog, stock availability, and retailer orders.
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Catalog inventory and retailer fulfillment orders
             </p>
           </div>
-          <Button onClick={openCreateModal} className="bg-blue-600 hover:bg-blue-500 text-white" data-testid="add-product-button">
-            <Plus className="w-4 h-4 mr-2" />
-            New Product
+          <Button
+            onClick={openCreateModal}
+            className="bg-blue-600 hover:bg-blue-500 text-white h-9 px-3.5 font-medium transition-colors duration-150"
+            data-testid="add-product-button"
+          >
+            <Plus className="w-4 h-4 mr-1.5" />
+            New product
           </Button>
         </div>
 
-        {/* KPIs */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Card className="surface-panel border-white/10">
-            <CardHeader className="pb-2 flex flex-row items-center justify-between">
-              <CardTitle className="text-slate-400 text-xs font-medium uppercase tracking-wider">
-                Catalog SKUs
-              </CardTitle>
-              <Package className="w-4 h-4 text-sky-400" />
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-white tabular-nums" data-testid="total-products-count">
-                {products.length}
-              </p>
-              <p className="text-xs text-slate-500 mt-1">Active wholesale listings</p>
-            </CardContent>
-          </Card>
-
-          <Card className="surface-panel border-white/10">
-            <CardHeader className="pb-2 flex flex-row items-center justify-between">
-              <CardTitle className="text-slate-400 text-xs font-medium uppercase tracking-wider">
-                Units in Stock
-              </CardTitle>
-              <Layers className="w-4 h-4 text-indigo-400" />
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-white tabular-nums">{totalUnits}</p>
-              <p className="text-xs text-slate-500 mt-1">Available across all SKUs</p>
-            </CardContent>
-          </Card>
-
-          <Card className="surface-panel border-white/10">
-            <CardHeader className="pb-2 flex flex-row items-center justify-between">
-              <CardTitle className="text-slate-400 text-xs font-medium uppercase tracking-wider">
-                Retailer Orders
-              </CardTitle>
-              <ShoppingBag className="w-4 h-4 text-blue-400" />
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-white tabular-nums" data-testid="total-orders-count">
-                {orders.length}
-              </p>
-              <p className="text-xs text-slate-500 mt-1">Total B2B restock orders</p>
-            </CardContent>
-          </Card>
-
-          <Card className="surface-panel border-white/10">
-            <CardHeader className="pb-2 flex flex-row items-center justify-between">
-              <CardTitle className="text-slate-400 text-xs font-medium uppercase tracking-wider">
-                Gross Revenue
-              </CardTitle>
-              <DollarSign className="w-4 h-4 text-emerald-400" />
-            </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-bold text-emerald-400 tabular-nums" data-testid="total-revenue">
-                ${totalRevenue.toFixed(2)}
-              </p>
-              <p className="text-xs text-slate-500 mt-1">Confirmed &amp; fulfilled sales</p>
-            </CardContent>
-          </Card>
+        {/* Summary Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="surface-panel p-4">
+            <span className="text-xs font-medium text-zinc-400 block">Catalog SKUs</span>
+            <p className="text-2xl font-semibold text-zinc-100 tabular-nums mt-1" data-testid="total-products-count">
+              {products.length}
+            </p>
+          </div>
+          <div className="surface-panel p-4">
+            <span className="text-xs font-medium text-zinc-400 block">Units in stock</span>
+            <p className="text-2xl font-semibold text-zinc-100 tabular-nums mt-1">{totalUnits}</p>
+          </div>
+          <div className="surface-panel p-4">
+            <span className="text-xs font-medium text-zinc-400 block">Retailer orders</span>
+            <p className="text-2xl font-semibold text-zinc-100 tabular-nums mt-1" data-testid="total-orders-count">
+              {orders.length}
+            </p>
+          </div>
+          <div className="surface-panel p-4">
+            <span className="text-xs font-medium text-zinc-400 block">Gross revenue</span>
+            <p className="text-2xl font-semibold text-emerald-400 tabular-nums mt-1" data-testid="total-revenue">
+              ${totalRevenue.toFixed(2)}
+            </p>
+          </div>
         </div>
 
         {/* Tabs */}
-        <Tabs defaultValue="products" className="space-y-5">
+        <Tabs defaultValue="products" className="space-y-4">
           <TabsList className="surface-panel p-1 inline-flex">
             <TabsTrigger value="products" data-testid="products-tab">
               <Package className="w-4 h-4 mr-2" />
@@ -238,7 +197,7 @@ const WholesalerDashboard = ({ user, onLogout }) => {
             </TabsTrigger>
             <TabsTrigger value="orders" data-testid="orders-tab">
               <ShoppingBag className="w-4 h-4 mr-2" />
-              Retailer Orders ({orders.length})
+              Retailer orders ({orders.length})
             </TabsTrigger>
           </TabsList>
 
@@ -246,20 +205,20 @@ const WholesalerDashboard = ({ user, onLogout }) => {
             <div className="surface-panel p-6 space-y-6">
               <div className="flex flex-wrap justify-between items-center gap-4">
                 <div className="relative flex-1 min-w-[240px] max-w-sm">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <Input
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Filter catalog by name or category..."
-                    className="pl-9 bg-slate-900/90 border-white/10 h-10"
+                    placeholder="Filter catalog by name or category"
+                    className="pl-9 bg-zinc-900 border-zinc-800 h-9"
                   />
                 </div>
-                <span className="text-xs text-slate-400">
-                  Showing {filteredProducts.length} of {products.length} products
+                <span className="text-xs text-zinc-400 tabular-nums">
+                  {filteredProducts.length} of {products.length} products
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" data-testid="products-grid">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="products-grid">
                 {filteredProducts.map((product) => (
                   <div
                     key={product.id}
@@ -267,36 +226,32 @@ const WholesalerDashboard = ({ user, onLogout }) => {
                     data-testid={`product-card-${product.id}`}
                   >
                     <div>
-                      <ProductImage
-                        src={product.image_url}
-                        alt={product.name}
-                        className="w-full aspect-[16/10] object-cover rounded-lg mb-3.5"
-                      />
+                      <ProductImage src={product.image_url} alt={product.name} className="w-full aspect-[16/10] object-cover rounded-md mb-3" />
                       <div className="flex items-start justify-between gap-2">
-                        <h3 className="text-base font-semibold text-white leading-snug">
+                        <h3 className="text-sm font-semibold text-zinc-100 leading-snug">
                           {product.name}
                         </h3>
-                        <span className="px-2 py-0.5 bg-white/[0.06] border border-white/10 text-slate-300 rounded-md text-[11px] shrink-0">
+                        <span className="px-2 py-0.5 bg-zinc-900 border border-zinc-800 text-zinc-400 rounded-md text-xs shrink-0">
                           {product.category}
                         </span>
                       </div>
-                      <p className="text-slate-400 text-xs mt-1.5 line-clamp-2 leading-relaxed">
+                      <p className="text-zinc-400 text-xs mt-1.5 line-clamp-2 leading-relaxed">
                         {product.description}
                       </p>
                     </div>
 
-                    <div className="space-y-3 pt-3 border-t border-white/10">
+                    <div className="space-y-3 pt-3 border-t border-zinc-800">
                       <div className="flex justify-between items-center">
-                        <span className="text-lg font-bold text-white tabular-nums">
+                        <span className="text-base font-semibold text-zinc-100 tabular-nums">
                           ${Number(product.price).toFixed(2)}
                         </span>
                         <span
-                          className={`text-xs font-medium px-2.5 py-0.5 rounded-full ${
+                          className={`text-xs font-medium ${
                             product.stock > 10
-                              ? 'bg-emerald-500/10 text-emerald-300'
+                              ? 'text-zinc-400'
                               : product.stock > 0
-                                ? 'bg-amber-500/15 text-amber-300'
-                                : 'bg-rose-500/15 text-rose-300'
+                                ? 'text-amber-300'
+                                : 'text-rose-400'
                           }`}
                         >
                           Stock: {product.stock}
@@ -306,7 +261,7 @@ const WholesalerDashboard = ({ user, onLogout }) => {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="flex-1 border-white/10 bg-white/[0.03] hover:bg-white/[0.08]"
+                          className="flex-1 h-8 border-zinc-800 bg-zinc-900 hover:bg-zinc-800 font-medium transition-colors duration-150"
                           onClick={() => handleEditProduct(product)}
                           data-testid={`edit-product-${product.id}`}
                         >
@@ -315,7 +270,8 @@ const WholesalerDashboard = ({ user, onLogout }) => {
                         </Button>
                         <Button
                           size="sm"
-                          variant="destructive"
+                          variant="outline"
+                          className="h-8 border-zinc-800 bg-zinc-900 hover:bg-rose-950/60 hover:text-rose-300 text-zinc-400 transition-colors duration-150"
                           onClick={() => handleDeleteProduct(product.id)}
                           data-testid={`delete-product-${product.id}`}
                         >
@@ -329,8 +285,8 @@ const WholesalerDashboard = ({ user, onLogout }) => {
 
               {filteredProducts.length === 0 && (
                 <div className="text-center py-12" data-testid="no-products-message">
-                  <Package className="w-10 h-10 mx-auto text-slate-600 mb-3" />
-                  <p className="text-slate-400 text-sm">No wholesale products match your search.</p>
+                  <Package className="w-8 h-8 mx-auto text-zinc-600 mb-2" />
+                  <p className="text-zinc-400 text-sm">No wholesale products found.</p>
                 </div>
               )}
             </div>
@@ -338,7 +294,7 @@ const WholesalerDashboard = ({ user, onLogout }) => {
 
           <TabsContent value="orders">
             <div className="surface-panel p-6 space-y-4">
-              <h2 className="text-lg font-semibold text-white">Incoming Retailer Orders</h2>
+              <h2 className="text-base font-semibold text-zinc-100">Incoming retailer orders</h2>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" data-testid="orders-list">
                 {orders.map((order) => (
                   <OrderCard
@@ -348,14 +304,13 @@ const WholesalerDashboard = ({ user, onLogout }) => {
                     partyName={order.buyer_name}
                     canUpdateStatus
                     onUpdateStatus={handleUpdateOrderStatus}
-                    accentClass="text-sky-400"
                   />
                 ))}
               </div>
               {orders.length === 0 && (
                 <div className="text-center py-12" data-testid="no-orders-message">
-                  <ShoppingBag className="w-10 h-10 mx-auto text-slate-600 mb-3" />
-                  <p className="text-slate-400 text-sm">No retailer orders yet.</p>
+                  <ShoppingBag className="w-8 h-8 mx-auto text-zinc-600 mb-2" />
+                  <p className="text-zinc-400 text-sm">No retailer orders yet.</p>
                 </div>
               )}
             </div>
@@ -371,46 +326,46 @@ const WholesalerDashboard = ({ user, onLogout }) => {
           if (!open) setEditingProduct(null);
         }}
       >
-        <DialogContent className="bg-[#0d121e] border-white/10">
+        <DialogContent className="bg-[#111113] border-zinc-800">
           <DialogHeader>
-            <DialogTitle className="text-white">
-              {editingProduct ? 'Edit Wholesale Product' : 'Add Wholesale Product'}
+            <DialogTitle className="text-zinc-100 font-semibold">
+              {editingProduct ? 'Edit wholesale product' : 'Add wholesale product'}
             </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSaveProduct} className="space-y-4">
             <div className="space-y-1.5">
-              <Label className="text-xs text-slate-300">Product Name</Label>
+              <Label className="text-xs font-medium text-zinc-300">Product name</Label>
               <Input
                 data-testid="product-name-input"
                 value={productForm.name}
                 onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
                 required
-                className="bg-slate-900 border-white/10"
+                className="bg-zinc-900 border-zinc-800"
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs text-slate-300">Description</Label>
+              <Label className="text-xs font-medium text-zinc-300">Description</Label>
               <Input
                 data-testid="product-description-input"
                 value={productForm.description}
                 onChange={(e) => setProductForm({ ...productForm, description: e.target.value })}
                 required
-                className="bg-slate-900 border-white/10"
+                className="bg-zinc-900 border-zinc-800"
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs text-slate-300">Category</Label>
+              <Label className="text-xs font-medium text-zinc-300">Category</Label>
               <Input
                 data-testid="product-category-input"
                 value={productForm.category}
                 onChange={(e) => setProductForm({ ...productForm, category: e.target.value })}
                 required
-                className="bg-slate-900 border-white/10"
+                className="bg-zinc-900 border-zinc-800"
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label className="text-xs text-slate-300">Wholesale Price ($)</Label>
+                <Label className="text-xs font-medium text-zinc-300">Wholesale price ($)</Label>
                 <Input
                   data-testid="product-price-input"
                   type="number"
@@ -419,11 +374,11 @@ const WholesalerDashboard = ({ user, onLogout }) => {
                   value={productForm.price}
                   onChange={(e) => setProductForm({ ...productForm, price: e.target.value })}
                   required
-                  className="bg-slate-900 border-white/10"
+                  className="bg-zinc-900 border-zinc-800"
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs text-slate-300">Stock</Label>
+                <Label className="text-xs font-medium text-zinc-300">Stock</Label>
                 <Input
                   data-testid="product-stock-input"
                   type="number"
@@ -431,27 +386,27 @@ const WholesalerDashboard = ({ user, onLogout }) => {
                   value={productForm.stock}
                   onChange={(e) => setProductForm({ ...productForm, stock: e.target.value })}
                   required
-                  className="bg-slate-900 border-white/10"
+                  className="bg-zinc-900 border-zinc-800"
                 />
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs text-slate-300">Image URL</Label>
+              <Label className="text-xs font-medium text-zinc-300">Image URL</Label>
               <Input
                 data-testid="product-image-input"
                 value={productForm.image_url}
                 onChange={(e) => setProductForm({ ...productForm, image_url: e.target.value })}
                 required
-                className="bg-slate-900 border-white/10"
+                className="bg-zinc-900 border-zinc-800"
               />
             </div>
             <Button
               type="submit"
-              className="w-full bg-blue-600 hover:bg-blue-500 text-white"
+              className="w-full bg-blue-600 hover:bg-blue-500 text-white font-medium transition-colors duration-150"
               disabled={saving}
               data-testid="submit-product-button"
             >
-              {saving ? 'Saving...' : editingProduct ? 'Update Product' : 'Add Product'}
+              {saving ? 'Saving...' : editingProduct ? 'Update product' : 'Add product'}
             </Button>
           </form>
         </DialogContent>

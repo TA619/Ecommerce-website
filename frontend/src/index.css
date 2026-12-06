@@ -4,26 +4,26 @@
 
 @layer base {
   :root {
-    --background: 224 42% 5%;
-    --foreground: 210 40% 98%;
-    --card: 222 38% 8%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222 38% 9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 217 91% 60%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 220 26% 15%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 220 26% 14%;
-    --muted-foreground: 215 16% 64%;
-    --accent: 220 26% 17%;
-    --accent-foreground: 210 40% 98%;
+    --background: 240 10% 3.9%;
+    --foreground: 0 0% 98%;
+    --card: 240 6% 7%;
+    --card-foreground: 0 0% 98%;
+    --popover: 240 6% 8%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 217 91% 53%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 240 4% 14%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 240 4% 14%;
+    --muted-foreground: 240 5% 64%;
+    --accent: 240 4% 16%;
+    --accent-foreground: 0 0% 98%;
     --destructive: 0 72% 51%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 220 24% 16%;
-    --input: 220 24% 18%;
-    --ring: 217 91% 60%;
-    --radius: 0.65rem;
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 4% 16%;
+    --input: 240 4% 18%;
+    --ring: 217 91% 53%;
+    --radius: 0.5rem;
   }
 
   * {
@@ -32,9 +32,6 @@
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    background-image:
-      radial-gradient(ellipse 80% 50% at 50% -20%, rgba(59, 130, 246, 0.14), transparent),
-      radial-gradient(ellipse 60% 40% at 100% 0%, rgba(99, 102, 241, 0.08), transparent);
     min-height: 100vh;
   }
 }
@@ -44,12 +41,12 @@
   height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #080b12;
+  background: #09090b;
 }
 ::-webkit-scrollbar-thumb {
-  background: #283244;
+  background: #27272a;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #3b4963;
+  background: #3f3f46;
 }
